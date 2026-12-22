@@ -7,13 +7,28 @@ enum CarPlayTrigger { brief, talk, urgent }
 
 class CarPlayVoiceController {
   final ControlPlaneClient client;
-  final Future<void> Function(String) speak;
-  final Future<String> Function() listen;
+  final Future<void> Function(String) _speak;
+  final Future<String> Function() _listen;
   final AppLocalizations t;
-  CarPlayVoiceController(this.client, this.t, this.speak, this.listen);
+  final int _generation;
+  CarPlayVoiceController(this.client, this.t, this._speak, this._listen)
+      : _generation = client.sessions.generation;
 
-  Future<Json> post(String path, Json body) =>
-      client.call(path, body: body, surface: 'carplay');
+  Future<void> speak(String text) {
+    client.sessions.checkCurrent(_generation);
+    return _speak(text);
+  }
+
+  Future<String> listen() {
+    client.sessions.checkCurrent(_generation);
+    return _listen();
+  }
+
+  Future<Json> post(String path, Json body) async {
+    // A delayed spoken answer must never authorize work in another session.
+    client.sessions.checkCurrent(_generation);
+    return client.call(path, body: body, surface: 'carplay');
+  }
 
   Future<void> respond(Json result) async {
     final Json? challenge = result['confirmation'];

@@ -90,6 +90,7 @@
   "outageVoice": "No disponible. Vuelva a intentarlo.",
   "allowance": "Se alcanzó el límite mensual. Consulte con su administrador.",
   "usage": "Consumo de la cuota mensual",
+  "carplayUnavailable": "CarPlay no está disponible. Verifique su acceso al espacio de trabajo cuando se estacione.",
   "invalid": "No se pudo completar la solicitud. Verifique sus permisos y los valores.",
   "retry": "Volver a intentar",
   "help": "Asistente de ayuda",

@@ -28,6 +28,8 @@ class MainActivity : FlutterActivity() {
         bridge.setMethodCallHandler { call, reply ->
             when (call.method) {
                 "session" -> reply.success(getSharedPreferences("workspace", MODE_PRIVATE).getString("session", null))
+                "carplaySession" -> reply.success(getSharedPreferences("workspace", MODE_PRIVATE).getString("session_carplay", null))
+                "isCarplayConnected" -> reply.success(false)
                 "speak" -> speak(call.arguments as? String, reply)
                 "listen" -> {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)

@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/services.dart';
 import '../models/control.dart';
 import 'guards.dart';
-
-const platform = MethodChannel('dev.blasto.command.center/native');
+import 'session_manager.dart';
 
 /// HTTPS client for the blastoinc/command-center Worker, shared by the phone
 /// and CarPlay. See contracts/api-v1.json for routes, headers and SSE frames.
@@ -13,18 +11,33 @@ class ControlPlaneClient {
   static const apiVersion = 'v1';
 
   final Uri origin;
-  final Future<String> Function() session;
-  final _http = HttpClient();
+  final SessionManager sessions;
+  HttpClient? _http;
   String language = 'en';
   bool _closed = false;
-  ControlPlaneClient(this.origin, this.session);
+  ControlPlaneClient(this.origin, this.sessions) {
+    sessions.addListener(_resetTransport);
+  }
 
-  Future<HttpClientResponse> _open(String path, String surface, [Json? body]) async {
+  void _resetTransport() {
+    // Drop the previous surface's SSE stream and any pending requests.
+    _http?.close(force: true);
+    _http = null;
+  }
+
+  Future<HttpClientResponse> _open(String path, WorkspaceSession session, [Json? body]) async {
     if (origin.scheme != 'https') throw StateError('HTTPS required');
-    final request = await _http.openUrl(body == null ? 'GET' : 'POST', origin.resolve('/api$path'));
+    sessions.checkCurrent(session.generation);
+    if (_closed) throw SessionUnavailable();
+    final http = _http ??= HttpClient();
+    final request = await http.openUrl(body == null ? 'GET' : 'POST', origin.resolve('/api$path'));
+    if (_closed || session.generation != sessions.generation) {
+      request.abort();
+      throw SessionUnavailable();
+    }
     request.followRedirects = false;
-    request.headers.set('Authorization', 'Bearer ${await session()}');
-    request.headers.set('X-Surface', surface);
+    request.headers.set('Authorization', 'Bearer ${session.token}');
+    request.headers.set('X-Surface', session.surface);
     request.headers.set('Accept-Language', language);
     if (body != null) {
       request.headers.contentType = ContentType.json;
@@ -38,19 +51,28 @@ class ControlPlaneClient {
     return response;
   }
 
-  Future<Json> call(String path, {Json? body, String surface = 'mobile'}) async {
+  Future<Json> _json(String path, WorkspaceSession session, [Json? body]) async {
+    final response = await _open(path, session, body);
+    final data = await utf8.decoder.bind(response).join();
+    sessions.checkCurrent(session.generation);
+    return jsonDecode(data) as Json;
+  }
+
+  Future<Json> call(String path, {Json? body, String? surface}) async {
+    final session = await sessions.requireSession(surface: surface);
     if (path == '/chief-of-staff/turn') {
-      AstraEnforcementGuard().verify(await call('/capabilities', surface: surface));
+      AstraEnforcementGuard().verify(await _json('/capabilities', session));
     }
-    final response = await _open(path, surface, body);
-    return jsonDecode(await utf8.decoder.bind(response).join()) as Json;
+    return _json(path, session, body);
   }
 
   Stream<void> changes() async* {
     while (!_closed) {
       try {
-        final response = await _open('/sync/stream', 'mobile');
+        final session = await sessions.requireSession();
+        final response = await _open('/sync/stream', session);
         await for (final line in response.transform(utf8.decoder).transform(const LineSplitter())) {
+          sessions.checkCurrent(session.generation);
           if (line.startsWith('data:')) yield null;
         }
       } on Exception {
@@ -62,6 +84,7 @@ class ControlPlaneClient {
 
   void close() {
     _closed = true;
-    _http.close(force: true);
+    sessions.removeListener(_resetTransport);
+    _resetTransport();
   }
 }

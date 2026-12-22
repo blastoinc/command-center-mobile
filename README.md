@@ -6,10 +6,17 @@ This repository contains the Flutter package `command_center_mobile` for iOS and
 
 [ControlPlaneClient](lib/services/control_plane_client.dart) implements the [v1 contract](contracts/api-v1.json) for the Worker in [blastoinc/command-center](https://github.com/blastoinc/command-center). The contract lists all Worker routes. The mobile client uses a subset and keeps the existing `/api` paths.
 
-Set the `COMMAND_CENTER_URL` Dart define to the Worker HTTPS origin. The native host must already have a workspace session. iOS reads the Keychain service `dev.blasto.command.center.session`. Android reads the `session` entry in private `workspace` preferences. Keep credentials out of source, fixtures and logs.
+Set the `COMMAND_CENTER_URL` Dart define to the Worker HTTPS origin. The host session provisioning flow obtains two distinct sessions for the same workspace. The server binds each session to exactly one surface, `mobile` or `carplay` for these clients. It rejects unbound sessions with HTTP 403. Replace legacy unbound sessions through provisioning.
+
+| Worker binding | Native channel | iOS Keychain service | Android private `workspace` preference |
+| --- | --- | --- | --- |
+| `mobile` | `session` | `dev.blasto.command.center.session` | `session` |
+| `carplay` | `carplaySession` | `dev.blasto.command.center.session.carplay` | `session_carplay` |
+
+Keep the mobile value as the raw token. For CarPlay, store a UTF-8 JSON string with `surface` set to the binding confirmed by provisioning and `token` set to the issued bearer value without the Bearer prefix. Store both fields together only after the host verifies issuance for `carplay`. An opaque token cannot prove its own binding. Never relabel a phone or legacy token. Clear both entries on sign-out or workspace change. Missing entries return null. Keep credentials out of source, fixtures and logs.
 
 - Requests send the session as a Bearer token in `Authorization`, the calling surface in `X-Surface` (`mobile` or `carplay`) and the language in `Accept-Language` (`en` or `es`).
-- The server binds the authenticated session to `mobile` or `carplay`. The required `X-Surface` header is not authoritative. Changing it cannot change the session surface or bypass CarPlay restrictions.
+- The Worker ignores `X-Surface`. It is not authoritative for authorization or action classification.
 - The Worker sends refresh signals over `GET /api/sync/stream`. Each signal prompts a new scoped `GET /api/home`. The client reconnects after one second and also refreshes every 30 seconds.
 - The Worker controls authorization, entitlements and action classification. Before a Chief of Staff turn, the client checks that the Worker reports `astra-6.3-ultra`. There is no fallback model.
 
@@ -19,7 +26,9 @@ Tap the question mark on the phone home screen to open Help Assistant. The app b
 
 ## Apple CarPlay
 
-The [iOS scene](ios/Runner/CommandCenter.swift) shares the phone's Dart client and connects the native templates to the [voice controller](lib/services/car_play_voice_controller.dart). Drivers can request a briefing, ask a question or hear urgent items. Reads need no confirmation. Operational writes require spoken confirmation. The Worker parks high-impact actions for review outside CarPlay.
+The [iOS scene](ios/Runner/CommandCenter.swift) reports connection changes to the [session manager](lib/services/session_manager.dart). While connected, all requests including sync, confirmation and undo use the dedicated CarPlay session. The client fails closed if the record is missing, unbound, malformed or duplicates the phone token. It clears the urgent queue and refuses voice actions without retrying as mobile. Disconnecting restores the phone session and refreshes the workspace.
+
+The native templates connect to the [voice controller](lib/services/car_play_voice_controller.dart). Drivers can request a briefing, ask a question or hear urgent items. Reads need no confirmation. Operational writes require spoken confirmation. The Worker parks high-impact actions for review outside CarPlay.
 
 Device releases need signing, release icons, session provisioning and Apple approval for the CarPlay entitlement. The phone shows local notifications during synchronization. Delivery while the app is terminated requires separate push integration.
 

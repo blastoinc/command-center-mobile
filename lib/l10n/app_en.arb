@@ -91,6 +91,7 @@
   "outageVoice": "Unavailable. Please try again.",
   "allowance": "Monthly allowance reached. Check with your administrator.",
   "usage": "Monthly allowance used",
+  "carplayUnavailable": "CarPlay is unavailable. Check your workspace access when parked.",
   "invalid": "Unable to complete this request. Check your access and values.",
   "retry": "Retry",
   "help": "Help Assistant",

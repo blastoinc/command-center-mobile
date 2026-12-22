@@ -18,6 +18,8 @@ Type a question or tap the microphone and speak. For example, ask “Which bots 
 
 Choose Brief Me for a summary or Urgent Queue to hear an item. Listen to the proposed change before you say “Confirm” for an operational action. CarPlay holds high-impact requests for review after you park.
 
+CarPlay needs its own workspace session. If it is unavailable, park before checking your access on the phone.
+
 ## Check your access
 
 Your workspace, permissions and assigned products, stores and teams determine what you see. If an item is missing after a refresh, ask your administrator to check your access.

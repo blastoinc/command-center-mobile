@@ -2,7 +2,7 @@
   "version": "v1",
   "repository": "blastoinc/command-center",
   "transport": "HTTPS",
-  "sessionSurface": "The server binds the authenticated session to mobile or carplay. The required X-Surface header is advisory and is not authoritative for authorization or action classification.",
+  "sessionSurface": "The server binds each session to exactly one surface, mobile or carplay for these clients. The server rejects unbound sessions with HTTP 403. X-Surface is ignored and is not authoritative. While connected, CarPlay must fail closed without its own carplay-bound session. Never retry with the mobile session.",
   "requiredHeaders": {
     "Authorization": "Bearer <session>",
     "X-Surface": ["mobile", "carplay"],

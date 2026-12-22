@@ -12,6 +12,7 @@
     "repository": "blastoinc/command-center",
     "version": "v1",
     "contract": "contracts/api-v1.json",
+    "sessionSurfaces": ["mobile", "carplay"],
     "originDefine": "COMMAND_CENTER_URL"
   },
   "ai": {"model_id":"astra-6.3-ultra","env":"ASTRA_MODEL_ID","fallback":false,"gateway":"/api/chief-of-staff/turn"},

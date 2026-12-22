@@ -9,6 +9,7 @@ import '../services/car_play_template_controller.dart';
 import '../services/car_play_voice_controller.dart';
 import '../services/control_plane_client.dart';
 import '../services/guards.dart';
+import '../services/session_manager.dart';
 import 'help_assistant_screen.dart';
 import 'standards_screen.dart';
 
@@ -27,13 +28,56 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   late StreamSubscription<void> subscription;
   late Timer timer;
   ControlPlaneClient get client => widget.client;
+  SessionManager get sessions => client.sessions;
   AppLocalizations get t => AppLocalizations.of(context)!;
   RbacGuard get guard => RbacGuard(Principal(home!['me']));
   List<AttentionItem> get items => rows(home?['attention']).map(AttentionItem.new).toList();
-  CarPlayTemplateController get car => CarPlayTemplateController(
-      CarPlayVoiceController(client, t, (text) => platform.invokeMethod<void>('speak', text), listen), items);
-
+  Future<void> speak(String text) => platform.invokeMethod<void>('speak', text);
   Future<String> listen() async => await platform.invokeMethod<String>('listen', client.language) ?? '';
+
+  Future<Object?> handleCarPlay(MethodCall call) async {
+    if (!sessions.carPlayConnected) return null;
+    final generation = sessions.generation;
+    final voice = CarPlayVoiceController(client, t, speak, listen);
+    try {
+      await sessions.requireSession(surface: 'carplay');
+      if (!mounted || generation != sessions.generation) return null;
+      if (home == null) throw SessionUnavailable();
+      final car = CarPlayTemplateController(voice, items);
+      switch (call.method) {
+        case 'templates':
+          return {'labels': car.labels, 'queue': car.queue.map((i) =>
+              {'title': i.title, 'severity': t.label(i.severity), 'id': i.id}).toList()};
+        case 'trigger':
+          await car.activate(call.arguments as int);
+        case 'read':
+          final selected = car.queue.where((i) => i.id == call.arguments).firstOrNull;
+          if (selected != null) await car.voice.read(selected);
+      }
+    } on Exception {
+      if (!mounted || generation != sessions.generation) return null;
+      // Replace stale urgent items even when the host has no usable session.
+      if (call.method == 'templates') {
+        return {'labels': CarPlayTemplateController(voice, []).labels, 'queue': []};
+      }
+      await speak(t.carplayUnavailable);
+    }
+    return null;
+  }
+
+  void changeSurface(bool connected) {
+    sessions.setCarPlayConnected(connected);
+    if (home != null) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      ScaffoldMessenger.of(context).clearSnackBars();
+    }
+    input.clear();
+    setState(() {
+      home = null;
+      failed = false;
+    });
+    refresh();
+  }
 
   @override
   void initState() {
@@ -41,15 +85,15 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     subscription = client.changes().listen((_) => refresh());
     timer = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
     platform.setMethodCallHandler((call) async {
-      if (home == null) return null;
       switch (call.method) {
+        case 'carplayConnected':
+          changeSurface(true);
+        case 'carplayDisconnected':
+          changeSurface(false);
         case 'templates':
-          return {'labels': car.labels, 'queue': car.queue.map((i) => {'title': i.title, 'severity': t.label(i.severity), 'id': i.id}).toList()};
         case 'trigger':
-          await car.activate(call.arguments as int);
         case 'read':
-          final selected = car.queue.where((i) => i.id == call.arguments).firstOrNull;
-          if (selected != null) await car.voice.read(selected);
+          return handleCarPlay(call);
         case 'notification':
           final item = items.where((i) => i.id == call.arguments).firstOrNull;
           if (item != null) await inspect(item);
@@ -104,14 +148,18 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
 
   void message(String text, [String? undo]) {
     if (!mounted) return;
+    final generation = sessions.generation;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text),
-      action: undo == null ? null : SnackBarAction(label: t.undo, onPressed: () => post('/undo', {'id': undo}))));
+      action: undo == null ? null : SnackBarAction(label: t.undo, onPressed: () {
+        if (generation == sessions.generation) post('/undo', {'id': undo});
+      })));
   }
 
   Future<void> post(String path, Json body) async {
+    final generation = sessions.generation;
     try {
       final result = await client.call(path, body: body);
-      if (!mounted) return;
+      if (!mounted || generation != sessions.generation) return;
       final Json? challenge = result['confirmation'];
       if (challenge != null) {
         final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -123,7 +171,9 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.confirm)),
           ],
         ));
-        if (approved == true && mounted) await post('/confirm', {'id': challenge['id']});
+        if (approved == true && mounted && generation == sessions.generation) {
+          await post('/confirm', {'id': challenge['id']});
+        }
         return;
       }
       message(result['text'] ?? t.saved, result['undo']);
@@ -137,6 +187,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
       guard.allows(Permission.approve) && guard.allows(Permission.act);
 
   Future<void> inspect(AttentionItem i) async {
+    final generation = sessions.generation;
     final b = rows(home!['bots']).where((b) => b['bot_id'] == i.data['bot_id']).firstOrNull;
     final choices = <String, String>{
       if (canApprove(i)) ...{'approve': t.approve, 'reject': t.reject},
@@ -153,15 +204,18 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
         for (final entry in choices.entries)
           ListTile(title: Text(entry.value), onTap: () => Navigator.pop(ctx, entry.key)),
       ])));
-    if (action == null || !mounted) return;
+    if (action == null || !mounted || generation != sessions.generation) return;
     if (action == 'desk') return post('/handoff/desk', {'id': i.id});
     await post('/attention/${i.id}/resolve', {'action': action});
   }
 
   Future<void> talk() async {
+    final generation = sessions.generation;
     try {
       final prompt = await listen();
-      if (prompt.isNotEmpty && mounted) await post('/chief-of-staff/turn', {'prompt': prompt, 'voice': true});
+      if (prompt.isNotEmpty && mounted && generation == sessions.generation) {
+        await post('/chief-of-staff/turn', {'prompt': prompt, 'voice': true});
+      }
     } on Exception {
       if (mounted) message(t.invalid);
     }
@@ -170,6 +224,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final h = home;
+    final generation = sessions.generation;
     final help = IconButton(
       icon: const Icon(Icons.help_outline),
       tooltip: t.help,
@@ -192,7 +247,9 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
           showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
             for (final turn in rows(h['history'])) ListTile(title: Text(turn['prompt']), subtitle: Text(turn['text']),
               trailing: turn['undo'] == null ? null : TextButton(
-                onPressed: () => post('/undo', {'id': turn['undo']}), child: Text(t.undo))),
+                onPressed: () {
+                  if (generation == sessions.generation) post('/undo', {'id': turn['undo']});
+                }, child: Text(t.undo))),
           ]))),
         help,
       ]),

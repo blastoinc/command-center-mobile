@@ -6,10 +6,11 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
     func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
         GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-        CommandCenter.shared.register(engineBridge.applicationRegistrar.messenger()) {
+        CommandCenter.shared.register(engineBridge.applicationRegistrar.messenger()) { carplay in
+            let service = carplay ? "dev.blasto.command.center.session.carplay" : "dev.blasto.command.center.session"
             let query: [String:Any] = [
                 kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: "dev.blasto.command.center.session",
+                kSecAttrService as String: service,
                 kSecReturnData as String: true
             ]
             var item: CFTypeRef?

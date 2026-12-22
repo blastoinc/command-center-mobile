@@ -67,6 +67,30 @@ for (const language of ['en', 'es']) {
 }
 
 const android = read('android/app/src/main/kotlin/dev/blasto/command/center/MainActivity.kt');
+const delegate = read('ios/Runner/AppDelegate.swift');
+const scene = read('ios/Runner/CommandCenter.swift');
+const sessions = read('lib/services/session_manager.dart');
+const client = read('lib/services/control_plane_client.dart');
+for (const suffix of ['', '.carplay']) {
+  assert(delegate.includes('"dev.blasto.command.center.session' + suffix + '"'));
+}
+assert.match(scene, /case "session": reply\(session\(false\)\)/);
+assert.match(scene, /case "carplaySession": reply\(session\(true\)\)/);
+assert.match(android, /"session"\s*->.*getString\("session", null\)/);
+assert.match(android, /"carplaySession"\s*->.*getString\("session_carplay", null\)/);
+for (const event of ['carplayConnected', 'carplayDisconnected']) {
+  assert(scene.includes('invokeMethod("' + event + '"'));
+  assert(home.includes("case '" + event + "'"));
+}
+assert.match(sessions, /invokeMethod<String>\('carplaySession'\)/);
+assert.match(sessions, /binding\['surface'\] != 'carplay'\)\s*{\s*throw SessionUnavailable/);
+assert.match(sessions, /token == mobile\?\.trim\(\)\) throw SessionUnavailable/);
+assert.match(home, /requireSession\(surface: 'carplay'\)/);
+assert.match(client, /sessions\.requireSession\(surface: surface\)/);
+assert(client.includes("_open('/sync/stream', session)"));
+assert(client.includes("request.headers.set('X-Surface', session.surface)"));
+assert.match(client, /request\.followRedirects = false/);
+assert.match(client, /origin\.scheme != 'https'/);
 assert.match(home, /invokeMethod<void>\('speak', text\)/);
 assert.match(android, /"speak"\s*->/);
 assert.match(android, /\bTextToSpeech\(/);
@@ -93,13 +117,16 @@ assert.equal(api.repository, 'blastoinc/command-center');
 assert.equal(service.api.repository, api.repository);
 assert.equal(api.version, 'v1');
 assert.equal(service.api.version, api.version);
-assert.match(read('lib/services/control_plane_client.dart'), /static const apiVersion = 'v1';/);
+assert.match(client, /static const apiVersion = 'v1';/);
 assert.equal(api.transport, 'HTTPS');
 assert.match(api.requiredHeaders.Authorization, /^Bearer .+$/);
 assert.deepEqual(api.requiredHeaders['X-Surface'], ['mobile', 'carplay']);
+assert.deepEqual(service.api.sessionSurfaces, api.requiredHeaders['X-Surface']);
 for (const note of [api.sessionSurface, read('README.md')]) {
   assert.match(note, /server binds [^.]*session[^.]*mobile[^.]*carplay/i);
-  assert.match(note, /X-Surface[^.]*not authoritative/i);
+  assert.match(note, /rejects unbound sessions with HTTP 403/i);
+  assert.match(note, /ignores `?X-Surface|X-Surface is ignored/i);
+  assert.match(note, /fails? closed/i);
 }
 assert.deepEqual(api.requiredHeaders['Accept-Language'], ['en', 'es']);
 assert.equal(api.sse.method, 'GET');

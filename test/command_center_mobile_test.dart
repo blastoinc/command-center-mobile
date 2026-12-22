@@ -5,12 +5,13 @@ import 'package:command_center_mobile/services/car_play_template_controller.dart
 import 'package:command_center_mobile/services/car_play_voice_controller.dart';
 import 'package:command_center_mobile/services/control_plane_client.dart';
 import 'package:command_center_mobile/services/guards.dart';
+import 'package:command_center_mobile/services/session_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeClient extends ControlPlaneClient {
-  FakeClient() : super(Uri.https('example.invalid'), () async => '');
+  FakeClient() : super(Uri.https('example.invalid'), SessionManager());
   final paths = <String>[];
   final bodies = <Json?>[];
   String tenant = 'a';
@@ -18,7 +19,7 @@ class FakeClient extends ControlPlaneClient {
   Stream<void> changes() => const Stream<void>.empty();
 
   @override
-  Future<Json> call(String path, {Json? body, String surface = 'mobile'}) async {
+  Future<Json> call(String path, {Json? body, String? surface}) async {
     paths.add(path);
     bodies.add(body);
     if (surface == 'carplay') return {'parked': true};
@@ -117,6 +118,44 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('native CarPlay callbacks refuse reads and triggers without a binding', (tester) async {
+    final client = FakeClient();
+    final spoken = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(platform, (call) async {
+      if (call.method == 'speak') spoken.add(call.arguments as String);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
+    Future<Object?> send(String method, [Object? arguments]) async {
+      Object? result;
+      await messenger.handlePlatformMessage(
+        platform.name,
+        platform.codec.encodeMethodCall(MethodCall(method, arguments)),
+        (data) => result = platform.codec.decodeEnvelope(data!),
+      );
+      return result;
+    }
+
+    await tester.pumpWidget(app(CalmHomeScreen(client), locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    await send('carplayConnected');
+    await tester.pumpAndSettle();
+    expect(client.sessions.carPlayConnected, isTrue);
+    final templates = await send('templates') as Map;
+    expect(templates['queue'], isEmpty);
+    await send('trigger', 0);
+    await send('read', 'item');
+    final t = AppLocalizations.of(tester.element(find.byType(CalmHomeScreen)))!;
+    expect(spoken, [t.carplayUnavailable, t.carplayUnavailable]);
+    await send('carplayDisconnected');
+    await tester.pumpAndSettle();
+    expect(client.sessions.carPlayConnected, isFalse);
+    await send('trigger', 0);
+    expect(client.paths, ['/home', '/home', '/home']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final (language, title, heading) in [
     ('en', 'Help Assistant', 'Find work that needs attention'),
     ('es', 'Asistente de ayuda', 'Consulte los asuntos pendientes'),
@@ -201,5 +240,14 @@ void main() {
     await voice.respond(change);
     expect(client.paths, ['/confirm']);
     expect(client.bodies.single, {'id': 'change', 'spoken': true});
+
+    client.sessions.setCarPlayConnected(true);
+    final interrupted = CarPlayVoiceController(client, t, (s) async {}, () async {
+      client.sessions.setCarPlayConnected(false);
+      client.sessions.setCarPlayConnected(true);
+      return t.confirm;
+    });
+    await expectLater(interrupted.respond(change), throwsA(isA<SessionUnavailable>()));
+    expect(client.paths, ['/confirm']);
   });
 }

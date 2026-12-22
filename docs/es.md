@@ -18,6 +18,8 @@ Escriba una pregunta o toque el micrófono y hable. Por ejemplo, pregunte «¿Qu
 
 Seleccione Deme un resumen o elija Cola urgente para escuchar un asunto. Escuche el cambio propuesto antes de decir «Confirmar» para autorizar una acción operativa. CarPlay deja las solicitudes de alto impacto pendientes de revisión hasta que usted se estacione.
 
+CarPlay necesita su propia sesión del espacio de trabajo. Si no está disponible, estaciónese antes de verificar su acceso en el teléfono.
+
 ## Compruebe su acceso
 
 Lo que ve depende de su espacio de trabajo, sus permisos y los productos, las tiendas y los equipos que tiene asignados. Si falta un elemento después de actualizar la pantalla, pida a su administrador que compruebe sus permisos.

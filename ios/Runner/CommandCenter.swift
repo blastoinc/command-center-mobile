@@ -4,7 +4,7 @@ import Flutter
 import Speech
 import UserNotifications
 
-// Register once with the phone engine. Both scenes share the authenticated Dart client.
+// The scenes share a Dart engine, but each has its own provisioned session.
 final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotificationCenterDelegate {
     static let shared = CommandCenter()
     private let speech = AVSpeechSynthesizer()
@@ -16,7 +16,7 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
     weak var scene: CarScene?
     private(set) var channel: FlutterMethodChannel?
 
-    func register(_ messenger: FlutterBinaryMessenger, session: @escaping () -> String?) {
+    func register(_ messenger: FlutterBinaryMessenger, session: @escaping (Bool) -> String?) {
         let bridge = FlutterMethodChannel(name: "dev.blasto.command.center/native", binaryMessenger: messenger)
         channel = bridge
         speech.delegate = self
@@ -26,7 +26,9 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
         bridge.setMethodCallHandler { [weak self] call, reply in
             guard let self else { return }
             switch call.method {
-            case "session": reply(session())
+            case "session": reply(session(false))
+            case "carplaySession": reply(session(true))
+            case "isCarplayConnected": reply(self.scene != nil)
             case "speak":
                 guard let text = call.arguments as? String, self.speaking == nil else {
                     reply(FlutterError(code: "busy", message: nil, details: nil)); return
@@ -130,19 +132,26 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate {
     func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect controller: CPInterfaceController) {
         display = controller
         CommandCenter.shared.scene = self
+        CommandCenter.shared.channel?.invokeMethod("carplayConnected", arguments: nil)
         refresh()
     }
 
     func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnectInterfaceController controller: CPInterfaceController) {
+        guard display === controller else { return }
         display = nil
         menu = nil
         urgent = nil
+        if CommandCenter.shared.scene === self {
+            CommandCenter.shared.scene = nil
+            CommandCenter.shared.channel?.invokeMethod("carplayDisconnected", arguments: nil)
+        }
     }
 
     func refresh() {
-        guard let bridge = CommandCenter.shared.channel else { return }
-        bridge.invokeMethod("templates", arguments: nil) { [weak self] result in
-            guard let self, let data = result as? [String:Any], let labels = data["labels"] as? [String],
+        guard let display, let bridge = CommandCenter.shared.channel else { return }
+        bridge.invokeMethod("templates", arguments: nil) { [weak self, weak display] result in
+            guard let self, let display, self.display === display, CommandCenter.shared.scene === self,
+                  let data = result as? [String:Any], let labels = data["labels"] as? [String],
                   labels.count == 3, let queue = data["queue"] as? [[String:String]] else { return }
             let urgentRows = queue.prefix(3).map { item in
                 let row = CPListItem(text: item["title"], detailText: item["severity"])
