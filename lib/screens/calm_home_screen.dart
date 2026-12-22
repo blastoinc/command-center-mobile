@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/labels.dart';
+import '../models/control.dart';
+import '../services/car_play_template_controller.dart';
+import '../services/car_play_voice_controller.dart';
+import '../services/control_plane_client.dart';
+import '../services/guards.dart';
+import '../services/session_manager.dart';
+import 'help_assistant_screen.dart';
+import 'standards_screen.dart';
+
+class CalmHomeScreen extends StatefulWidget {
+  final ControlPlaneClient client;
+  const CalmHomeScreen(this.client, {super.key});
+  @override
+  State<CalmHomeScreen> createState() => _CalmHomeScreenState();
+}
+
+class _CalmHomeScreenState extends State<CalmHomeScreen> {
+  final input = TextEditingController();
+  Json? home;
+  bool failed = false;
+  int sequence = 0;
+  late StreamSubscription<void> subscription;
+  late Timer timer;
+  ControlPlaneClient get client => widget.client;
+  SessionManager get sessions => client.sessions;
+  AppLocalizations get t => AppLocalizations.of(context)!;
+  RbacGuard get guard => RbacGuard(Principal(home!['me']));
+  List<AttentionItem> get items => rows(home?['attention']).map(AttentionItem.new).toList();
+  Future<void> speak(String text) => platform.invokeMethod<void>('speak', text);
+  Future<String> listen() async => await platform.invokeMethod<String>('listen', client.language) ?? '';
+
+  Future<Object?> handleCarPlay(MethodCall call) async {
+    if (!sessions.carPlayConnected) return null;
+    final generation = sessions.generation;
+    final voice = CarPlayVoiceController(client, t, speak, listen);
+    try {
+      await sessions.requireSession(surface: 'carplay');
+      if (!mounted || generation != sessions.generation) return null;
+      if (home == null) throw SessionUnavailable();
+      final car = CarPlayTemplateController(voice, items);
+      switch (call.method) {
+        case 'templates':
+          return {'labels': car.labels, 'queue': car.queue.map((i) =>
+              {'title': i.title, 'severity': t.label(i.severity), 'id': i.id}).toList()};
+        case 'trigger':
+          await car.activate(call.arguments as int);
+        case 'read':
+          final selected = car.queue.where((i) => i.id == call.arguments).firstOrNull;
+          if (selected != null) await car.voice.read(selected);
+      }
+    } on Exception {
+      if (!mounted || generation != sessions.generation) return null;
+      // Replace stale urgent items even when the host has no usable session.
+      if (call.method == 'templates') {
+        return {'labels': CarPlayTemplateController(voice, []).labels, 'queue': []};
+      }
+      await speak(t.carplayUnavailable);
+    }
+    return null;
+  }
+
+  void changeSurface(bool connected) {
+    sessions.setCarPlayConnected(connected);
+    if (home != null) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      ScaffoldMessenger.of(context).clearSnackBars();
+    }
+    input.clear();
+    setState(() {
+      home = null;
+      failed = false;
+    });
+    refresh();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    subscription = client.changes().listen((_) => refresh());
+    timer = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
+    platform.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'carplayConnected':
+          changeSurface(true);
+        case 'carplayDisconnected':
+          changeSurface(false);
+        case 'templates':
+        case 'trigger':
+        case 'read':
+          return handleCarPlay(call);
+        case 'notification':
+          final item = items.where((i) => i.id == call.arguments).firstOrNull;
+          if (item != null) await inspect(item);
+      }
+      return null;
+    });
+    refresh();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    client.language = Localizations.localeOf(context).languageCode;
+  }
+
+  @override
+  void dispose() {
+    platform.setMethodCallHandler(null);
+    timer.cancel();
+    subscription.cancel();
+    input.dispose();
+    client.close();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    final id = ++sequence;
+    Json? result;
+    try {
+      result = await client.call('/home');
+    } on Exception {
+      result = null;
+    }
+    if (!mounted || id != sequence) return;
+    if (home != null && (result == null ||
+        jsonEncode(home!['me']) != jsonEncode(result['me']) ||
+        jsonEncode(home!['modules']) != jsonEncode(result['modules']))) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    setState(() {
+      home = result;
+      failed = result == null;
+    });
+    try {
+      await platform.invokeMethod<void>('attention', {'items': items.map((i) => i.data).toList(), 'open': t.open});
+    } on MissingPluginException {
+      // Widget hosts have no native notification surface.
+    } on PlatformException {
+      if (mounted) message(t.invalid);
+    }
+  }
+
+  void message(String text, [String? undo]) {
+    if (!mounted) return;
+    final generation = sessions.generation;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text),
+      action: undo == null ? null : SnackBarAction(label: t.undo, onPressed: () {
+        if (generation == sessions.generation) post('/undo', {'id': undo});
+      })));
+  }
+
+  Future<void> post(String path, Json body) async {
+    final generation = sessions.generation;
+    try {
+      final result = await client.call(path, body: body);
+      if (!mounted || generation != sessions.generation) return;
+      final Json? challenge = result['confirmation'];
+      if (challenge != null) {
+        final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(t.review),
+          content: SingleChildScrollView(child: Text(const JsonEncoder.withIndent('  ')
+              .convert([challenge['scope'], challenge['impact']]))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.confirm)),
+          ],
+        ));
+        if (approved == true && mounted && generation == sessions.generation) {
+          await post('/confirm', {'id': challenge['id']});
+        }
+        return;
+      }
+      message(result['text'] ?? t.saved, result['undo']);
+      await refresh();
+    } catch (_) {
+      if (mounted) message(t.invalid);
+    }
+  }
+
+  bool canApprove(AttentionItem i) => i.reason == 'needs_approval' &&
+      guard.allows(Permission.approve) && guard.allows(Permission.act);
+
+  Future<void> inspect(AttentionItem i) async {
+    final generation = sessions.generation;
+    final b = rows(home!['bots']).where((b) => b['bot_id'] == i.data['bot_id']).firstOrNull;
+    final choices = <String, String>{
+      if (canApprove(i)) ...{'approve': t.approve, 'reject': t.reject},
+      if (guard.allows(Permission.act) && i.reason == 'parked') 'review': t.review,
+      if (guard.allows(Permission.act) && guard.allows(Permission.remediate) && i.reason == 'hard_drift')
+        'remediate': t.remediate,
+      if (guard.allows(Permission.act) && guard.allows(Permission.direct) && ['blocked','error'].contains(i.reason))
+        'resolve': t.resolve,
+      if (i.data['rank'] != 0) 'desk': t.desk,
+    };
+    final action = await showModalBottomSheet<String>(context: context, builder: (ctx) =>
+      SafeArea(child: ListView(shrinkWrap: true, children: [
+        ListTile(title: Text(i.title), subtitle: Text(b?['blocker_summary'] ?? b?['current_objective'] ?? t.label(i.reason))),
+        for (final entry in choices.entries)
+          ListTile(title: Text(entry.value), onTap: () => Navigator.pop(ctx, entry.key)),
+      ])));
+    if (action == null || !mounted || generation != sessions.generation) return;
+    if (action == 'desk') return post('/handoff/desk', {'id': i.id});
+    await post('/attention/${i.id}/resolve', {'action': action});
+  }
+
+  Future<void> talk() async {
+    final generation = sessions.generation;
+    try {
+      final prompt = await listen();
+      if (prompt.isNotEmpty && mounted && generation == sessions.generation) {
+        await post('/chief-of-staff/turn', {'prompt': prompt, 'voice': true});
+      }
+    } on Exception {
+      if (mounted) message(t.invalid);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = home;
+    final generation = sessions.generation;
+    final help = IconButton(
+      icon: const Icon(Icons.help_outline),
+      tooltip: t.help,
+      onPressed: () => Navigator.push(context,
+          MaterialPageRoute<void>(builder: (_) => const HelpAssistantScreen())),
+    );
+    if (h == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Command Center Mobile'), actions: [help]),
+        body: Center(child: failed ? FilledButton(onPressed: refresh, child: Text(t.retry))
+            : const CircularProgressIndicator()),
+      );
+    }
+    final modules = Entitlements(h['modules']);
+    final bots = rows(h['bots']).where((b) => guard.allows(Permission.botsRead, b));
+    final activated = strings(h['activated']);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Command Center Mobile'), actions: [
+        if (modules.chief) IconButton(icon: const Icon(Icons.history), tooltip: t.history, onPressed: () =>
+          showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
+            for (final turn in rows(h['history'])) ListTile(title: Text(turn['prompt']), subtitle: Text(turn['text']),
+              trailing: turn['undo'] == null ? null : TextButton(
+                onPressed: () {
+                  if (generation == sessions.generation) post('/undo', {'id': turn['undo']});
+                }, child: Text(t.undo))),
+          ]))),
+        help,
+      ]),
+      body: SafeArea(child: RefreshIndicator(onRefresh: refresh, child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (modules.chief && guard.allows(Permission.tier0))
+            TextField(controller: input, decoration: InputDecoration(hintText: t.ask,
+              prefixIcon: IconButton(tooltip: t.voice, icon: const Icon(Icons.mic), onPressed: talk),
+              suffixIcon: IconButton(tooltip: t.send, icon: const Icon(Icons.send), onPressed: () {
+                post('/chief-of-staff/turn', {'prompt': input.text});
+                input.clear();
+              }))),
+          if (activated.isNotEmpty) ListTile(title: Text('${t.activated} · ${activated.map(t.label).join(', ')}'),
+            trailing: IconButton(tooltip: t.dismiss, icon: const Icon(Icons.close),
+              onPressed: () => post('/entitlements/dismiss', {}))),
+          if ((h['warnings'] as List).isNotEmpty) Text('${t.usage} · ${h['warnings'].last}%'),
+          Wrap(spacing: 8, children: [
+            if (modules.bots) ActionChip(label: Text('${t.bots} · ${bots.length}'), onPressed: () =>
+              showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
+                for (final b in bots) ListTile(title: Text(b['display_name']),
+                  subtitle: Text(' ${t.label(b['status'])} · ${b['current_objective']}')),
+              ]))),
+            for (final product in modules.standards)
+              ActionChip(label: Text('${t.label(product)} · ${h['summary'][product]['hard_drift']} ${t.drift}'),
+                onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+                  StandardsScreen(rows(h['standards']).where((r) => r['product'] == product &&
+                    guard.allows(Permission.standards, r)).toList(),
+                    (id) => post('/handoff/desk', {'standard_id': id}))))),
+          ]),
+          if (guard.allows(Permission.read)) ...[
+            Text(t.attention, style: Theme.of(context).textTheme.titleLarge),
+            if (items.isEmpty) ListTile(leading: const Icon(Icons.check_circle_outline), title: Text(t.clear)),
+            for (final i in items) Dismissible(
+              key: ValueKey(i.id),
+              direction: canApprove(i) ? DismissDirection.horizontal : DismissDirection.none,
+              background: Align(alignment: Alignment.centerLeft, child: Text(t.approve)),
+              secondaryBackground: Align(alignment: Alignment.centerRight, child: Text(t.reject)),
+              confirmDismiss: (direction) async {
+                await post('/attention/${i.id}/resolve', {'action': direction == DismissDirection.startToEnd ? 'approve' : 'reject'});
+                return false;
+              },
+              child: ListTile(title: Text(i.title), subtitle: Text(t.label(i.reason)),
+                trailing: const Icon(Icons.chevron_right), onTap: () => inspect(i)),
+            ),
+          ],
+        ],
+      ))),
+    );
+  }
+}

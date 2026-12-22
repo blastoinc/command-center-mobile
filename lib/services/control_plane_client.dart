@@ -1,0 +1,90 @@
+import 'dart:convert';
+import 'dart:io';
+import '../models/control.dart';
+import 'guards.dart';
+import 'session_manager.dart';
+
+/// HTTPS client for the blastoinc/command-center Worker, shared by the phone
+/// and CarPlay. See contracts/api-v1.json for routes, headers and SSE frames.
+class ControlPlaneClient {
+  /// Contract version only. Worker routes keep their existing /api prefix.
+  static const apiVersion = 'v1';
+
+  final Uri origin;
+  final SessionManager sessions;
+  HttpClient? _http;
+  String language = 'en';
+  bool _closed = false;
+  ControlPlaneClient(this.origin, this.sessions) {
+    sessions.addListener(_resetTransport);
+  }
+
+  void _resetTransport() {
+    // Drop the previous surface's SSE stream and any pending requests.
+    _http?.close(force: true);
+    _http = null;
+  }
+
+  Future<HttpClientResponse> _open(String path, WorkspaceSession session, [Json? body]) async {
+    if (origin.scheme != 'https') throw StateError('HTTPS required');
+    sessions.checkCurrent(session.generation);
+    if (_closed) throw SessionUnavailable();
+    final http = _http ??= HttpClient();
+    final request = await http.openUrl(body == null ? 'GET' : 'POST', origin.resolve('/api$path'));
+    if (_closed || session.generation != sessions.generation) {
+      request.abort();
+      throw SessionUnavailable();
+    }
+    request.followRedirects = false;
+    request.headers.set('Authorization', 'Bearer ${session.token}');
+    request.headers.set('X-Surface', session.surface);
+    request.headers.set('Accept-Language', language);
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.add(utf8.encode(jsonEncode(body)));
+    }
+    final response = await request.close();
+    if (response.statusCode != 200) {
+      await response.drain<void>();
+      throw HttpException('HTTP ${response.statusCode}');
+    }
+    return response;
+  }
+
+  Future<Json> _json(String path, WorkspaceSession session, [Json? body]) async {
+    final response = await _open(path, session, body);
+    final data = await utf8.decoder.bind(response).join();
+    sessions.checkCurrent(session.generation);
+    return jsonDecode(data) as Json;
+  }
+
+  Future<Json> call(String path, {Json? body, String? surface}) async {
+    final session = await sessions.requireSession(surface: surface);
+    if (path == '/chief-of-staff/turn') {
+      AstraEnforcementGuard().verify(await _json('/capabilities', session));
+    }
+    return _json(path, session, body);
+  }
+
+  Stream<void> changes() async* {
+    while (!_closed) {
+      try {
+        final session = await sessions.requireSession();
+        final response = await _open('/sync/stream', session);
+        await for (final line in response.transform(utf8.decoder).transform(const LineSplitter())) {
+          sessions.checkCurrent(session.generation);
+          if (line.startsWith('data:')) yield null;
+        }
+      } on Exception {
+        if (!_closed) yield null;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+  }
+
+  void close() {
+    _closed = true;
+    sessions.removeListener(_resetTransport);
+    _resetTransport();
+  }
+}
