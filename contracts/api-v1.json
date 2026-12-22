@@ -1,0 +1,30 @@
+{
+  "version": "v1",
+  "repository": "blastoinc/command-center",
+  "transport": "HTTPS",
+  "sessionSurface": "The server binds the authenticated session to mobile or carplay. The required X-Surface header is advisory and is not authoritative for authorization or action classification.",
+  "requiredHeaders": {
+    "Authorization": "Bearer <session>",
+    "X-Surface": ["mobile", "carplay"],
+    "Accept-Language": ["en", "es"]
+  },
+  "bodyContentType": "application/json",
+  "sse": {
+    "method": "GET",
+    "path": "/api/sync/stream",
+    "contentType": "text/event-stream",
+    "format": "data: {\"refresh\":true}\n\n",
+    "handling": "Refetch the scoped home view on each data line. Reconnect after one second when the stream ends."
+  },
+  "routes": [
+    "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements",
+    "POST /api/entitlements/sync","POST /api/entitlements/dismiss","GET /api/bots",
+    "POST /api/bots/telemetry","POST /api/bots/:botId/action","GET /api/standards",
+    "POST /api/standards","PATCH /api/standards/:id","POST /api/standards/:id/publish",
+    "POST /api/standards/:id/rollback","POST /api/standards/:id/toggle","POST /api/standards/:id/archive",
+    "POST /api/standards/:id/evaluate","POST /api/standards/:id/exceptions","POST /api/standards/:id/remediate",
+    "GET /api/attention","POST /api/attention/:id/resolve","POST /api/chief-of-staff/turn",
+    "GET /api/sync/stream","POST /api/handoff/desk","POST /api/handoff/dismiss","GET /api/audit","GET /api/rbac/me",
+    "POST /api/confirm","POST /api/undo"
+  ]
+}

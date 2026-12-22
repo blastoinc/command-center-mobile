@@ -1,0 +1,42 @@
+{
+  "schema": "blasto.service.v5",
+  "version": 5,
+  "id": "command-center-mobile",
+  "repository": "blastoinc/command-center-mobile",
+  "name": "Command Center Mobile",
+  "appId": "dev.blasto.command.center",
+  "surfaces": {
+    "mobile": {"name":"Command Center Mobile","platforms":["iOS","Android","CarPlay"],"runtime":"Flutter"}
+  },
+  "api": {
+    "repository": "blastoinc/command-center",
+    "version": "v1",
+    "contract": "contracts/api-v1.json",
+    "originDefine": "COMMAND_CENTER_URL"
+  },
+  "ai": {"model_id":"astra-6.3-ultra","env":"ASTRA_MODEL_ID","fallback":false,"gateway":"/api/chief-of-staff/turn"},
+  "routes": [
+    "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements",
+    "POST /api/entitlements/sync","POST /api/entitlements/dismiss","GET /api/bots",
+    "POST /api/bots/telemetry","POST /api/bots/:botId/action","GET /api/standards",
+    "POST /api/standards","PATCH /api/standards/:id","POST /api/standards/:id/publish",
+    "POST /api/standards/:id/rollback","POST /api/standards/:id/toggle","POST /api/standards/:id/archive",
+    "POST /api/standards/:id/evaluate","POST /api/standards/:id/exceptions","POST /api/standards/:id/remediate",
+    "GET /api/attention","POST /api/attention/:id/resolve","POST /api/chief-of-staff/turn",
+    "GET /api/sync/stream","POST /api/handoff/desk","POST /api/handoff/dismiss","GET /api/audit","GET /api/rbac/me",
+    "POST /api/confirm","POST /api/undo"
+  ],
+  "rbac": {
+    "roles":["owner","admin","store_manager","team_lead","operator","viewer"],
+    "customRoles":true,"dimensions":["tenant_id","store_ids","team_ids","product_scopes"],
+    "permissions":["bots:read","bots:direct","bots:approve","bots:pause","standards:read","standards:author","standards:publish","standards:rollback","standards:remediate","standards:exception","attention:read","attention:act","chief_of_staff:tier0","chief_of_staff:tier1","chief_of_staff:tier2","audit:read","rbac:manage","entitlements:read"]
+  },
+  "standards": {
+    "products":["vibe","pulse"],"deterministic":true,"versioned":true,
+    "scope":["global","store","team","region","environment","tenant_group"],
+    "severity":["info","warn","error","critical"],"enforcement_mode":["advisory","warn","enforce"],
+    "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
+    "groups":["all","any","not"]
+  },
+  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","carplay","audit","undo","help-assistant"]
+}
