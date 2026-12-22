@@ -189,7 +189,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     if (result != null) {
       TrustClient? next;
       try {
-        next = await TrustClient.discover(client).timeout(const Duration(seconds: 5));
+        next = await TrustClient.discover(client);
       } catch (_) {
         // Optional Core discovery must not disable the Worker.
       }
