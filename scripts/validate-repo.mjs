@@ -170,5 +170,36 @@ function parity(en, es) {
 }
 const shared = parity(json('locales/en.json'), json('locales/es.json'));
 const mobile = parity(json('lib/l10n/app_en.arb'), json('lib/l10n/app_es.arb'));
+const trust = service.trust_guardrails;
+assert(service.capabilities.includes('trust_guardrails'));
+assert.equal(trust.repository, 'blastoinc/core');
+assert.equal(trust.optional, true);
+assert.equal(trust.discovery, 'GET /api/capabilities');
+assert.equal(trust.path, 'capabilities.trust_guardrails');
+assert.equal(trust.api_version, 'v1');
+assert.equal(trust.base, '/api/trust');
+assert.deepEqual(trust.carplay.spoken_carplay, ['message.send']);
+assert.equal(trust.carplay.spoken_confirmation, true);
+assert.equal(trust.carplay.resume, false);
+const features = read('lib/models/trust.dart');
+const consumer = read('lib/services/trust_client.dart');
+for (const [flag, routes] of Object.entries(trust.features)) {
+  assert(features.includes("'" + flag + "'"), 'Missing discovery flag ' + flag);
+  if (flag === 'risk_tiers') continue;
+  for (const route of routes) {
+    assert.match(route, /^(GET|POST|PUT) \/[\w:/-]+$/);
+    const path = route.split(' ')[1].split('/:id')[0];
+    assert(consumer.includes(path), 'Missing Core route ' + path);
+  }
+}
+for (const language of ['en', 'es']) {
+  const arb = json('lib/l10n/app_' + language + '.arb');
+  const catalog = json('locales/' + language + '.json');
+  for (const key of keys(arb)) {
+    const sharedKey = key.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase());
+    if (sharedKey in catalog) assert.equal(arb[key], catalog[sharedKey], key);
+  }
+}
+
 console.log('Validated v5 specs, names, JSON,', api.routes.length, 'v1 routes and EN/ES parity for',
   shared, 'shared and', mobile, 'mobile keys.');

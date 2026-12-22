@@ -30,3 +30,51 @@ extension StatusLabels on AppLocalizations {
     _ => key,
   };
 }
+
+extension TrustLabels on AppLocalizations {
+  String trustError(String code) => switch (code) {
+    'invalid_request' => invalidRequest,
+    'unauthorized' => unauthorized,
+    'forbidden' => forbidden,
+    'carplay_forbidden' => carplayForbidden,
+    'invalid_lease' => invalidLease,
+    'not_found' => notFound,
+    'approval_required' => approvalRequired,
+    'approval_invalid' => approvalInvalid,
+    'paused' => blockedPaused,
+    'breaker_open' => blockedBreaker,
+    'undo_unavailable' => undoUnavailable,
+    'cap_exceeded' => capExceeded,
+    _ => invalid,
+  };
+
+  String trustLabel(String key) => switch (key) {
+    'mobile' => mobileSurface,
+    'desktop' => desktopSurface,
+    'carplay' => carplaySurface,
+    'api' => apiSurface,
+    'web' => webSurface,
+    'worker' => workerSurface,
+    'admin' => admin,
+    'user' => userScope,
+    'tenant' => tenantScope,
+    'store' => store,
+    'global' => global,
+    'org' => orgScope,
+    'bot' => botScope,
+    'read' => readRisk,
+    'write_reversible' => writeRisk,
+    'high_risk' => highRisk,
+    'spend_usd' => spendUsd,
+    'tokens' => tokens,
+    'tool_calls' => toolCalls,
+    'outbound_actions' => outboundActions,
+    'daily' => daily,
+    'monthly' => monthly,
+    'allow' => allowed,
+    'deny' => denied,
+    'approval_required' => needsApproval,
+    'invariant' => invariant,
+    _ => label(key),
+  };
+}

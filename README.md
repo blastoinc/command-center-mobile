@@ -20,6 +20,14 @@ Keep the mobile value as the raw token. For CarPlay, store a UTF-8 JSON string w
 - The Worker sends refresh signals over `GET /api/sync/stream`. Each signal prompts a new scoped `GET /api/home`. The client reconnects after one second and also refreshes every 30 seconds.
 - The Worker controls authorization, entitlements and action classification. Before a Chief of Staff turn, the client checks that the Worker reports `astra-6.3-ultra`. There is no fallback model.
 
+## Trust & Guardrails
+
+The optional [Core v1 client](lib/services/trust_client.dart) uses the same HTTPS origin and provisioned surface sessions. Deployments must route /api/trust to Core and expose capabilities.trust_guardrails through /api/capabilities. The [service spec](spec/service.json) lists the supported flags separately from the Worker contract. Older deployments keep the existing home screen. The nested version must be v1 and the base must be /api/trust.
+
+Core enforces fleet:manage, owner restrictions, MFA, tenant isolation and action risk. X-Blasto-Surface reflects the active binding. The client never selects a principal. The CarPlay menu offers immediate pause for the current user and visible bot, store and organization IDs. Only a pending message.send can be approved by voice. Resume and management require mobile.
+
+The mobile view polls the selected approvals, usage or breaker panel every 30 seconds. Connector leases are held in memory until the workspace or session changes. Audit exports use the native file picker. Simulation sends only a dry-run request. The suggested standards.remediate action describes the Worker attention operation and Core assigns its risk, including the high-risk floor for unknown names.
+
 ## Help Assistant
 
 Tap the question mark on the phone home screen to open Help Assistant. The app bundles the [English](docs/en.md) and [Spanish](docs/es.md) guides so they work offline. Update both guides together when the phone or CarPlay controls change.

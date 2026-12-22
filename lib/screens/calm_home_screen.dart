@@ -5,13 +5,16 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/labels.dart';
 import '../models/control.dart';
+import '../models/trust.dart';
 import '../services/car_play_template_controller.dart';
 import '../services/car_play_voice_controller.dart';
 import '../services/control_plane_client.dart';
 import '../services/guards.dart';
 import '../services/session_manager.dart';
+import '../services/trust_client.dart';
 import 'help_assistant_screen.dart';
 import 'standards_screen.dart';
+import 'trust_screen.dart';
 
 class CalmHomeScreen extends StatefulWidget {
   final ControlPlaneClient client;
@@ -23,6 +26,8 @@ class CalmHomeScreen extends StatefulWidget {
 class _CalmHomeScreenState extends State<CalmHomeScreen> {
   final input = TextEditingController();
   Json? home;
+  TrustClient? trust;
+  int trustRevision = 0;
   bool failed = false;
   int sequence = 0;
   late StreamSubscription<void> subscription;
@@ -35,6 +40,19 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   Future<void> speak(String text) => platform.invokeMethod<void>('speak', text);
   Future<String> listen() async => await platform.invokeMethod<String>('listen', client.language) ?? '';
 
+  Map<String, String> pauseTargets() {
+    final me = home!['me'];
+    return {
+      'user': t.userScope,
+      for (final store in strings(me['store_ids'])) 'store/$store': '${t.store} $store',
+      for (final org in {...strings(me['org_ids']), if (me['org_id'] is String) me['org_id']})
+        'org/$org': '${t.orgScope} $org',
+      for (final bot in rows(home!['bots']))
+        if (guard.allows(Permission.botsRead, bot))
+          'bot/${bot['bot_id']}': '${t.botScope} ${bot['display_name']}',
+    };
+  }
+
   Future<Object?> handleCarPlay(MethodCall call) async {
     if (!sessions.carPlayConnected) return null;
     final generation = sessions.generation;
@@ -44,9 +62,31 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
       if (!mounted || generation != sessions.generation) return null;
       if (home == null) throw SessionUnavailable();
       final car = CarPlayTemplateController(voice, items);
+      final core = trust;
+      final targets = core?.features.has('kill_switch') == true ? pauseTargets() : <String, String>{};
+      final args = call.arguments;
+      if (call.method == 'trustReview' || call.method == 'trustPause') {
+        if (core == null || core.surface != 'carplay' || args is! Map || args['revision'] != trustRevision) {
+          throw SessionUnavailable();
+        }
+      }
       switch (call.method) {
+        case 'trustPause':
+          final key = (args as Map)['id'];
+          if (key is! String) throw SessionUnavailable();
+          if (core == null || !targets.containsKey(key)) throw SessionUnavailable();
+          final scope = key.split('/').first;
+          await core.pause(scope, key == 'user' ? '' : key.substring(scope.length + 1));
+          await voice.speak(t.paused);
+        case 'trustReview':
+          if (core == null) throw SessionUnavailable();
+          await voice.reviewMessage(core);
         case 'templates':
-          return {'labels': car.labels, 'queue': car.queue.map((i) =>
+          return {'labels': car.labels, 'revision': trustRevision,
+            if (core?.features.spoken == true) 'review': t.reviewMessage,
+            'pauses': [for (final target in targets.entries)
+              {'id': target.key, 'title': '${t.pauseAll} · ${target.value}'}],
+            'queue': car.queue.map((i) =>
               {'title': i.title, 'severity': t.label(i.severity), 'id': i.id}).toList()};
         case 'trigger':
           await car.activate(call.arguments as int);
@@ -54,6 +94,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
           final selected = car.queue.where((i) => i.id == call.arguments).firstOrNull;
           if (selected != null) await car.voice.read(selected);
       }
+    } on TrustFailure catch (failure) {
+      if (mounted && generation == sessions.generation) await speak(t.trustError(failure.code));
     } on Exception {
       if (!mounted || generation != sessions.generation) return null;
       // Replace stale urgent items even when the host has no usable session.
@@ -66,6 +108,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   }
 
   void changeSurface(bool connected) {
+    trust?.invalidate();
+    trust = null;
     sessions.setCarPlayConnected(connected);
     if (home != null) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -90,6 +134,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
           changeSurface(true);
         case 'carplayDisconnected':
           changeSurface(false);
+        case 'trustReview':
+        case 'trustPause':
         case 'templates':
         case 'trigger':
         case 'read':
@@ -115,6 +161,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     timer.cancel();
     subscription.cancel();
     input.dispose();
+    trust?.invalidate();
     client.close();
     super.dispose();
   }
@@ -131,12 +178,32 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     if (home != null && (result == null ||
         jsonEncode(home!['me']) != jsonEncode(result['me']) ||
         jsonEncode(home!['modules']) != jsonEncode(result['modules']))) {
+      trust?.invalidate();
+      trust = null;
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
     setState(() {
       home = result;
       failed = result == null;
     });
+    if (result != null) {
+      TrustClient? next;
+      try {
+        next = await TrustClient.discover(client).timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // Optional Core discovery must not disable the Worker.
+      }
+      if (!mounted || id != sequence) return;
+      final unchanged = trust?.matches(next) ?? (next == null);
+      if (!unchanged) {
+        trustRevision++;
+        if (trust != null) {
+          trust!.invalidate();
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+        setState(() => trust = next);
+      }
+    }
     try {
       await platform.invokeMethod<void>('attention', {'items': items.map((i) => i.data).toList(), 'open': t.open});
     } on MissingPluginException {
@@ -162,6 +229,10 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
       if (!mounted || generation != sessions.generation) return;
       final Json? challenge = result['confirmation'];
       if (challenge != null) {
+        if (sessions.carPlayConnected) {
+          message(t.parked);
+          return;
+        }
         final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
           title: Text(t.review),
           content: SingleChildScrollView(child: Text(const JsonEncoder.withIndent('  ')
@@ -189,11 +260,15 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   Future<void> inspect(AttentionItem i) async {
     final generation = sessions.generation;
     final b = rows(home!['bots']).where((b) => b['bot_id'] == i.data['bot_id']).firstOrNull;
+    final core = trust;
     final choices = <String, String>{
       if (canApprove(i)) ...{'approve': t.approve, 'reject': t.reject},
       if (guard.allows(Permission.act) && i.reason == 'parked') 'review': t.review,
       if (guard.allows(Permission.act) && guard.allows(Permission.remediate) && i.reason == 'hard_drift')
-        'remediate': t.remediate,
+        ...{
+          if (core != null && core.surface == 'mobile' && core.features.has('dry_run')) 'simulate': t.dryRun,
+          'remediate': t.remediate,
+        },
       if (guard.allows(Permission.act) && guard.allows(Permission.direct) && ['blocked','error'].contains(i.reason))
         'resolve': t.resolve,
       if (i.data['rank'] != 0) 'desk': t.desk,
@@ -205,6 +280,12 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
           ListTile(title: Text(entry.value), onTap: () => Navigator.pop(ctx, entry.key)),
       ])));
     if (action == null || !mounted || generation != sessions.generation) return;
+    if (action == 'simulate') {
+      if (core == null || !core.active) return;
+      await Navigator.push(context, MaterialPageRoute<void>(
+          builder: (_) => TrustScreen(core, remediation: i)));
+      return;
+    }
     if (action == 'desk') return post('/handoff/desk', {'id': i.id});
     await post('/attention/${i.id}/resolve', {'action': action});
   }
@@ -238,6 +319,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
             : const CircularProgressIndicator()),
       );
     }
+    final core = trust;
     final modules = Entitlements(h['modules']);
     final bots = rows(h['bots']).where((b) => guard.allows(Permission.botsRead, b));
     final activated = strings(h['activated']);
@@ -268,6 +350,10 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
               onPressed: () => post('/entitlements/dismiss', {}))),
           if ((h['warnings'] as List).isNotEmpty) Text('${t.usage} · ${h['warnings'].last}%'),
           Wrap(spacing: 8, children: [
+            if (core != null && core.surface == 'mobile')
+              ActionChip(avatar: const Icon(Icons.shield_outlined), label: Text(t.trustTitle),
+                onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => TrustScreen(core)))),
             if (modules.bots) ActionChip(label: Text('${t.bots} · ${bots.length}'), onPressed: () =>
               showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
                 for (final b in bots) ListTile(title: Text(b['display_name']),

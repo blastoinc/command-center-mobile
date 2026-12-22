@@ -23,3 +23,19 @@ CarPlay needs its own workspace session. If it is unavailable, park before check
 ## Check your access
 
 Your workspace, permissions and assigned products, stores and teams determine what you see. If an item is missing after a refresh, ask your administrator to check your access.
+
+## Use Trust & Guardrails
+
+When Core supports these tools, open Trust & Guardrails and choose a section from the top menu. In Pending approvals, check the risk, requester, surface, reason and redacted preview before tapping Approve or Deny. The decision is final.
+
+In Hard limits and usage, choose your user, a bot or the tenant. Load the current limits before editing. Replace limits saves both UTC periods. A blank field removes that limit and zero freezes the scope. Watch for alerts at 75% and 90% and a freeze at 100%.
+
+In Audit trail, set filters and tap Search. Save the matching results as JSON or CSV. Tap Undo on a reversible event to request its inverse from Core.
+
+In Connector access, choose only the permissions the task needs. Enter the bot, task and duration, then issue the lease. Select a subset of its permissions to verify them. You can revoke by ID. Tokens stay in memory. Use Redact JSON to check what Core hides.
+
+## Stop and recover
+
+In Emergency stop, choose a scope and enter the target ID if requested. Pause All stops work immediately for that scope. On CarPlay, tap Pause All beside the intended target. Only outgoing messages can receive spoken approval in Trust & Guardrails. Review other requests on your phone after you park.
+
+Simulate remediation previews the decision and expected effects without applying changes. You can also open it from an attention item with a standard violation. Check Circuit breakers for Pulse and Vibe alerts. Resolve the cause, enter a reason and reset each open rule. In Emergency stop, resume each applicable stop with a reason. Resume does not restore cancelled jobs, approvals or leases.

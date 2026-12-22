@@ -23,3 +23,19 @@ CarPlay necesita su propia sesión del espacio de trabajo. Si no está disponibl
 ## Compruebe su acceso
 
 Lo que ve depende de su espacio de trabajo, sus permisos y los productos, las tiendas y los equipos que tiene asignados. Si falta un elemento después de actualizar la pantalla, pida a su administrador que compruebe sus permisos.
+
+## Utilice Confianza y controles
+
+Si Core ofrece estas herramientas, abra Confianza y controles y elija una sección en el menú superior. En Aprobaciones pendientes, compruebe el riesgo, el solicitante, la interfaz, el motivo y la vista previa con datos ocultos antes de pulsar Aprobar o Denegar. La decisión es definitiva.
+
+En Límites y consumo, seleccione su usuario, un bot o el inquilino. Cargue los límites actuales antes de modificarlos. Reemplazar límites guarda ambos períodos en UTC. Un campo vacío elimina ese límite y el cero bloquea el ámbito. Preste atención a las alertas del 75 % y del 90 % y al bloqueo del 100 %.
+
+En Historial de auditoría, defina los filtros y pulse Buscar. Guarde los resultados en JSON o CSV. Pulse Deshacer en un evento reversible para solicitar a Core que revierta el cambio.
+
+En Acceso a conectores, seleccione solo los permisos que necesite la tarea. Indique el bot, la tarea y la duración y emita el permiso temporal. Seleccione un subconjunto de permisos para verificarlos. Puede revocar el permiso temporal por ID. Los tokens se conservan en memoria. Utilice Ocultar secretos en JSON para comprobar qué oculta Core.
+
+## Detenga y reanude la actividad
+
+En Parada de emergencia, seleccione un ámbito e indique el ID de destino si se solicita. Pausar todo detiene de inmediato el trabajo en ese ámbito. En CarPlay, pulse Pausar todo junto al destino deseado. En Confianza y controles solo puede aprobar por voz los mensajes salientes. Revise las demás solicitudes en el teléfono cuando se estacione.
+
+Simular corrección muestra la decisión y los efectos previstos sin aplicar cambios. También puede abrir esta opción desde un asunto pendiente por incumplimiento de una norma. Consulte las alertas de Pulse y Vibe en Disyuntores. Solucione la causa, indique un motivo y restablezca cada regla abierta. En Parada de emergencia, indique el motivo para reanudar la actividad en cada ámbito afectado. Al reanudar, no se recuperan los trabajos, las aprobaciones ni los permisos temporales cancelados.

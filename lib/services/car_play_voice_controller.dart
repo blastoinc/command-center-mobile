@@ -2,6 +2,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/labels.dart';
 import '../models/control.dart';
 import 'control_plane_client.dart';
+import 'trust_client.dart';
 
 enum CarPlayTrigger { brief, talk, urgent }
 
@@ -44,6 +45,18 @@ class CarPlayVoiceController {
     if (answer == t.confirm.toLowerCase() || answer == 'yes' || answer == 'sí') {
       await respond(await post('/confirm', {'id': challenge['id'], 'spoken': true}));
     }
+  }
+
+  Future<void> reviewMessage(TrustClient core) async {
+    client.sessions.checkCurrent(_generation);
+    final result = await core.reviewMessage((approval) async {
+      await speak('${t.reviewMessage}. ${approval.actor ?? approval.user}. '
+          '${approval.preview}. ${t.confirmVoice}');
+      final answer = (await listen()).trim().toLowerCase();
+      client.sessions.checkCurrent(_generation);
+      return answer == t.confirm.toLowerCase() || answer == 'yes' || answer == 'sí';
+    });
+    await speak(result == null ? t.noMessages : result ? t.saved : t.needsApproval);
   }
 
   Future<void> trigger(CarPlayTrigger trigger, List<AttentionItem> items) async {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:command_center_mobile/l10n/app_localizations.dart';
 import 'package:command_center_mobile/models/control.dart';
 import 'package:command_center_mobile/screens/calm_home_screen.dart';
@@ -32,6 +34,33 @@ class FakeClient extends ControlPlaneClient {
       ],
       'summary': {'pulse': {'hard_drift': 0}},
       'warnings': <int>[],
+    };
+  }
+}
+
+class TrustHomeClient extends FakeClient {
+  bool enabled = true;
+
+  @override
+  Future<Json> capabilities(WorkspaceSession session) async => {
+    'capabilities': {
+      if (enabled) 'trust_guardrails': {
+        'api_version': 'v1', 'base': '/api/trust', 'kill_switch': true, 'audit': true,
+      },
+    },
+  };
+
+  @override
+  Future<Object> trustRequest(WorkspaceSession bound, String method, String path,
+      {Json? body, bool csv = false}) async {
+    paths.add(path);
+    bodies.add(body);
+    return {
+      'stops': [{'id': 'stop', 'scope': 'store', 'scope_id': 'store-$tenant'}],
+      'entries': [{
+        'id': 'event', 'at': '2026-12-22T00:00:00Z', 'actor': 'operator', 'tenant': tenant,
+        'surface': 'web', 'action': 'audit-$tenant', 'risk_tier': 'read', 'decision': 'allow',
+      }],
     };
   }
 }
@@ -115,6 +144,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Workspace b'), findsOneWidget);
     expect(find.text('Workspace a'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('workspace changes close Core audit and invalidate native pause targets', (tester) async {
+    final client = TrustHomeClient();
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final car = jsonEncode({'surface': 'carplay', 'token': UniqueKey().toString()});
+    final phone = UniqueKey().toString();
+    messenger.setMockMethodCallHandler(platform, (call) async => switch (call.method) {
+      'isCarplayConnected' => false,
+      'session' => phone,
+      'carplaySession' => car,
+      _ => null,
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
+
+    Future<Object?> send(String method, [Object? arguments]) async {
+      Object? result;
+      await messenger.handlePlatformMessage(
+        platform.name, platform.codec.encodeMethodCall(MethodCall(method, arguments)),
+        (data) => result = platform.codec.decodeEnvelope(data!),
+      );
+      return result;
+    }
+
+    await tester.pumpWidget(app(CalmHomeScreen(client), locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trust & Guardrails'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Emergency stop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Audit trail').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('audit-a'), findsOneWidget);
+
+    client.tenant = 'b';
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('audit-a'), findsNothing);
+    await send('carplayConnected');
+    await tester.pumpAndSettle();
+    expect(find.text('Trust & Guardrails'), findsNothing);
+    final menu = await send('templates') as Map;
+    expect((menu['pauses'] as List).single['id'], 'user');
+    final target = {'id': 'user', 'revision': menu['revision']};
+    await send('trustPause', target);
+    expect(client.bodies.last, {'surface': 'carplay', 'scope': 'user'});
+    client.tenant = 'c';
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    await send('trustPause', target);
+    expect(client.paths.where((p) => p == '/kill-switch/pause'), hasLength(1));
+    client.enabled = false;
+    await send('carplayDisconnected');
+    await tester.pumpAndSettle();
+    expect(find.text('Trust & Guardrails'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
