@@ -35,6 +35,20 @@ class FakeClient extends ControlPlaneClient {
   }
 }
 
+class _HelpAssetBundle extends PlatformAssetBundle {
+  _HelpAssetBundle(this.path, this.document);
+
+  final String path;
+  final String document;
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) {
+    // Create the future in the widget test zone, where pump can complete it.
+    if (key == path) return Future.value(document);
+    return super.loadString(key, cache: cache);
+  }
+}
+
 Widget app(Widget screen, {Locale? locale}) => MaterialApp(
   locale: locale,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -109,8 +123,12 @@ void main() {
   ]) {
     testWidgets('home opens the bundled $language help panel', (tester) async {
       final client = FakeClient();
-      await tester.runAsync(() => rootBundle.loadString('docs/$language.md'));
-      await tester.pumpWidget(app(CalmHomeScreen(client), locale: Locale(language)));
+      final path = 'docs/$language.md';
+      final document = await tester.runAsync(() => rootBundle.loadString(path, cache: false));
+      await tester.pumpWidget(DefaultAssetBundle(
+        bundle: _HelpAssetBundle(path, document!),
+        child: app(CalmHomeScreen(client), locale: Locale(language)),
+      ));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(title));
       await tester.pumpAndSettle();
