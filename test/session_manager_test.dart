@@ -8,12 +8,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Headers extends Fake implements HttpHeaders {
-  final values = <String, Object>{};
+  final _values = <String, String>{};
 
   @override
   void set(String name, Object value, {bool preserveHeaderCase = false}) {
-    values[name] = value;
+    _values[name.toLowerCase()] = value.toString();
   }
+
+  @override
+  String? value(String name) => _values[name.toLowerCase()];
 
   @override
   set contentType(ContentType? value) {}
@@ -95,6 +98,11 @@ void main() {
   Future<void> withTransport(Future<void> Function() run) =>
       HttpOverrides.runZoned(run, createHttpClient: (_) => transport);
 
+  void expectSessionHeaders(HttpHeaders headers, {required bool driving}) {
+    expect(headers.value(HttpHeaders.authorizationHeader), 'Bearer ${driving ? car : mobile}');
+    expect(headers.value('x-surface'), driving ? 'carplay' : 'mobile');
+  }
+
   test('connect switches default calls and voice preflight, disconnect restores mobile', () =>
       withTransport(() async {
     await client.call('/home');
@@ -116,8 +124,7 @@ void main() {
     ]);
     for (final (index, request) in transport.requests.indexed) {
       final driving = index > 0 && index < transport.requests.length - 1;
-      expect(request.headers.values['Authorization'], 'Bearer ${driving ? car : mobile}');
-      expect(request.headers.values['X-Surface'], driving ? 'carplay' : 'mobile');
+      expectSessionHeaders(request.headers, driving: driving);
       expect(request.followRedirects, isFalse);
     }
   }));
@@ -129,7 +136,7 @@ void main() {
     expect(transport.requests, isEmpty);
     connected = true;
     await client.call('/home');
-    expect(transport.requests.single.headers.values['Authorization'], 'Bearer $car');
+    expectSessionHeaders(transport.requests.single.headers, driving: true);
   }));
 
   test('missing, unbound, mobile and duplicate sessions never open HTTP while driving', () =>
@@ -160,14 +167,14 @@ void main() {
     await expectLater(client.call('/chief-of-staff/turn', surface: 'carplay', body: {}),
         throwsA(isA<HttpException>()));
     expect(transport.requests.single.path, '/api/capabilities');
-    expect(transport.requests.single.headers.values['Authorization'], 'Bearer $car');
+    expectSessionHeaders(transport.requests.single.headers, driving: true);
   }));
 
   test('sync requires the active CarPlay session on every connection', () => withTransport(() async {
     sessions.setCarPlayConnected(true);
     await client.changes().first;
     expect(transport.requests.single.path, '/api/sync/stream');
-    expect(transport.requests.single.headers.values['Authorization'], 'Bearer $car');
+    expectSessionHeaders(transport.requests.single.headers, driving: true);
     record = null;
     await client.changes().first;
     expect(transport.requests, hasLength(1));
