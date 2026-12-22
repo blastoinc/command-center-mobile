@@ -43,6 +43,7 @@ final class _Response extends StreamView<List<int>> implements HttpClientRespons
 
 class _Request extends Fake implements HttpClientRequest {
   final Uri url;
+  @override
   final String method;
   final _Transport transport;
   final bytes = <int>[];
