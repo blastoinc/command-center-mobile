@@ -22,7 +22,7 @@ Keep the mobile value as the raw token. For CarPlay, store a UTF-8 JSON string w
 
 ## Trust & Guardrails
 
-The optional [Core v1 client](lib/services/trust_client.dart) uses the same HTTPS origin and provisioned surface sessions. Deployments must route /api/trust to Core and expose capabilities.trust_guardrails through /api/capabilities. The [service spec](spec/service.json) lists the supported flags separately from the Worker contract. Older deployments keep the existing home screen. The nested version must be v1 and the base must be /api/trust.
+The optional [Core v1 client](lib/services/trust_client.dart) uses the same HTTPS origin and provisioned surface sessions. Deployments must route /api/trust to Core and expose capabilities.trust_guardrails through /api/capabilities. The [service spec](spec/service.blastospec) lists the supported flags separately from the Worker contract. Older deployments keep the existing home screen. The nested version must be v1 and the base must be /api/trust.
 
 Core enforces fleet:manage, owner restrictions, MFA, tenant isolation and action risk. X-Blasto-Surface reflects the active binding. The client never selects a principal. The CarPlay menu offers immediate pause for the current user and visible bot, store and organization IDs. Only a pending message.send can be approved by voice. Resume and management require mobile.
 
@@ -48,6 +48,6 @@ Run the dependency-free validator from the repository root with Node 22.
 node scripts/validate-repo.mjs
 ```
 
-It checks the [BlastoSpec v5 service](spec/service.json), [localization rules](spec/i18n.json), API contract, app names, model pin and English/Spanish parity. Keep shared messages in [locales](locales) and Flutter ARBs in [lib/l10n](lib/l10n). Use formal Spanish (usted) and preserve placeholders in each pair.
+It checks the [BlastoSpec v5 service](spec/service.blastospec), [localization rules](spec/i18n.blastospec), API contract, app names, model pin and English/Spanish parity. Keep shared messages in [locales](locales) and Flutter ARBs in [lib/l10n](lib/l10n). Use formal Spanish (usted) and preserve placeholders in each pair.
 
 [GitHub Actions](.github/workflows/ci.yml) runs the validator and handles dependency resolution, localization generation, static analysis and tests with Flutter 3.47.9 stable on pushes and pull requests. Native packaging, device tests and live Worker integration require a release environment.
