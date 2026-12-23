@@ -17,7 +17,7 @@
   },
   "trust_guardrails": {
     "repository": "blastoinc/core",
-    "contract": "spec/trust-guardrails.blasto.json",
+    "contract": "spec/trust-guardrails.blasto.blastospec",
     "discovery": "GET /api/capabilities",
     "path": "capabilities.trust_guardrails",
     "optional": true,

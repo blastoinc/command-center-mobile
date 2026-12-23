@@ -11,7 +11,7 @@ Use Node 22 for `node scripts/validate-repo.mjs`. Leave dependency installation,
 
 ## Trust & Guardrails
 
-Keep the optional Core v1 consumer in [spec/service.blastospec](spec/service.blastospec) aligned with blastoinc/core's spec/trust-guardrails.blasto.json. Check the nested version, base and individual flags. Use the provisioned HTTPS origin and bound session. Core owns fleet:manage, MFA, owner checks, identity, risk floors, redaction and enforcement. Never log lease tokens or retry writes automatically. On CarPlay allow emergency pause and spoken approval of pending message.send only. Keep resume, undo and management on mobile. Test capability loss, stale sessions, negative decisions and wire formats.
+Keep the optional Core v1 consumer in [spec/service.blastospec](spec/service.blastospec) aligned with blastoinc/core's spec/trust-guardrails.blasto.blastospec. Check the nested version, base and individual flags. Use the provisioned HTTPS origin and bound session. Core owns fleet:manage, MFA, owner checks, identity, risk floors, redaction and enforcement. Never log lease tokens or retry writes automatically. On CarPlay allow emergency pause and spoken approval of pending message.send only. Keep resume, undo and management on mobile. Test capability loss, stale sessions, negative decisions and wire formats.
 
 ## Customer releases
 
