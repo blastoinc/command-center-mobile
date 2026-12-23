@@ -208,5 +208,14 @@
   "carplaySurface": "CarPlay",
   "apiSurface": "API",
   "webSurface": "Web",
-  "workerSurface": "Worker"
+  "workerSurface": "Worker",
+  "coreSignIn": "Iniciar sesión con Blasto Core",
+  "coreHint": "Un solo inicio de sesión sirve para todas las aplicaciones de Blasto.",
+  "coreContinue": "Continúe en el navegador para iniciar sesión.",
+  "coreDenied": "Se canceló el inicio de sesión o su cuenta no tiene acceso.",
+  "coreFailed": "No se pudo iniciar sesión con Blasto Core. Inténtelo de nuevo.",
+  "coreEnded": "Su sesión de Blasto Core ha finalizado. Vuelva a iniciar sesión.",
+  "coreSignOut": "Cerrar sesión en todas las aplicaciones de Blasto",
+  "coreSignOutHelp": "Se cerrará su sesión de Blasto Core en todas las aplicaciones de Blasto y se eliminará la sesión de CarPlay de este teléfono.",
+  "coreSignOutFailed": "Se cerró la sesión en este teléfono. No se pudo confirmar el cierre en las demás aplicaciones de Blasto."
 }

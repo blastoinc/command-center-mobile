@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import '../models/control.dart';
 import '../models/trust.dart';
+import 'core_sso.dart';
 import 'guards.dart';
 import 'session_manager.dart';
 
@@ -31,6 +32,9 @@ class ControlPlaneClient {
     if (origin.scheme != 'https') throw StateError('HTTPS required');
     sessions.checkCurrent(session.generation);
     if (_closed) throw SessionUnavailable();
+    final signedIn = session.core;
+    // A Core sign-in belongs to the Worker that offered it.
+    if (signedIn != null && signedIn.server != origin.origin) throw SessionUnavailable();
     final http = _http ??= HttpClient();
     final request = await http.openUrl(method ?? (body == null ? 'GET' : 'POST'), origin.resolve('/api$path'));
     if (_closed || session.generation != sessions.generation) {
@@ -49,6 +53,7 @@ class ControlPlaneClient {
     final response = await request.close();
     if (!core && response.statusCode != 200) {
       await response.drain<void>();
+      if (response.statusCode == 401) await sessions.recheck(session);
       throw HttpException('HTTP ${response.statusCode}');
     }
     return response;
@@ -69,13 +74,19 @@ class ControlPlaneClient {
     return _json(path, session, body);
   }
 
+  /// Keeps a Core sign-in only after the Worker accepts its token.
+  Future<void> signIn(CoreSession core) async {
+    await _json('/home', sessions.candidate(core));
+    await sessions.adopt(core);
+  }
+
   Future<Json> capabilities(WorkspaceSession session) => _json('/capabilities', session);
 
   Future<Object> trustRequest(WorkspaceSession bound, String method, String path,
       {Json? body, bool csv = false}) async {
     final session = await sessions.requireSession(surface: bound.surface);
     sessions.checkCurrent(bound.generation);
-    if (session.token != bound.token) throw SessionUnavailable();
+    if (!session.sameAs(bound)) throw SessionUnavailable();
     final response = await _open('/trust$path', session, body, method, true);
     final data = await utf8.decoder.bind(response).join();
     sessions.checkCurrent(bound.generation);

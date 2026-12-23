@@ -34,8 +34,7 @@ class TrustClient {
 
   bool matches(TrustClient? other) =>
       other != null &&
-      _session.generation == other._session.generation &&
-      _session.token == other._session.token &&
+      _session.sameAs(other._session) &&
       features.spoken == other.features.spoken &&
       setEquals(features.flags, other.features.flags);
 

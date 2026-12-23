@@ -28,6 +28,30 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
             switch call.method {
             case "session": reply(session(false))
             case "carplaySession": reply(session(true))
+            case "coreSession": self.store(reply) { try SessionVault.read(SessionVault.core) }
+            case "adoptCoreSession":
+                self.store(reply) {
+                    try SessionVault.save(call.arguments as? String ?? "", SessionVault.core)
+                    try SessionVault.remove([SessionVault.mobile, SessionVault.carplay])
+                    return nil
+                }
+            case "saveCoreSession":
+                self.store(reply) {
+                    try SessionVault.save(call.arguments as? String ?? "", SessionVault.core)
+                    return nil
+                }
+            case "clearSessions":
+                self.store(reply) {
+                    try SessionVault.remove([SessionVault.core, SessionVault.mobile, SessionVault.carplay])
+                    return nil
+                }
+            case "openUrl":
+                guard let text = call.arguments as? String, let url = URL(string: text), url.scheme == "https" else {
+                    reply(false); return
+                }
+                DispatchQueue.main.async {
+                    UIApplication.shared.open(url, options: [:]) { opened in reply(opened) }
+                }
             case "isCarplayConnected": reply(self.scene != nil)
             case "speak":
                 guard let text = call.arguments as? String, self.speaking == nil else {
@@ -53,6 +77,11 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
             default: reply(FlutterMethodNotImplemented)
             }
         }
+    }
+
+    private func store(_ reply: FlutterResult, _ work: () throws -> String?) {
+        do { reply(try work()) }
+        catch { reply(FlutterError(code: "storage", message: nil, details: nil)) }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

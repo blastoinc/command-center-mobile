@@ -4,6 +4,8 @@ Follow [AGENTS.md](AGENTS.md) and [README.md](README.md) for the Flutter app on 
 
 Use separate mobile and carplay sessions on the shared client. Fail closed on CarPlay without a carplay-bound session. The Worker ignores X-Surface and rejects unbound sessions with HTTP 403. Preserve server authorization, spoken confirmations, parked actions and the official product names in both languages. Run `node scripts/validate-repo.mjs` locally and leave Flutter checks to GitHub Actions.
 
+For Core sign-in, follow the `sso` block in the service spec and contract. Keep the OIDC client in `lib/services/core_sso.dart` with PKCE S256, the system browser and `blasto-command-center://auth/callback`. Never use the Core token for CarPlay. Sign-out must end the Core session and clear every stored session. Keep provisioned sessions working without Core.
+
 For Trust & Guardrails, maintain the optional Core feature map separately from the Worker route list. Follow the Core v1 and CarPlay restrictions in AGENTS.md. Keep simulation free of execution and use only Core's redacted previews. Preserve localized errors and discard scoped state on access changes.
 
 Follow the `compiled-only-distribution` invariant in [spec/service.blastospec](spec/service.blastospec) for every customer release.

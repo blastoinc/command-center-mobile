@@ -9,6 +9,8 @@ import '../models/trust.dart';
 import '../services/car_play_template_controller.dart';
 import '../services/car_play_voice_controller.dart';
 import '../services/control_plane_client.dart';
+import '../services/core_callbacks.dart';
+import '../services/core_sso.dart';
 import '../services/guards.dart';
 import '../services/session_manager.dart';
 import '../services/trust_client.dart';
@@ -18,7 +20,8 @@ import 'trust_screen.dart';
 
 class CalmHomeScreen extends StatefulWidget {
   final ControlPlaneClient client;
-  const CalmHomeScreen(this.client, {super.key});
+  final CoreCallbacks? callbacks;
+  const CalmHomeScreen(this.client, {this.callbacks, super.key});
   @override
   State<CalmHomeScreen> createState() => _CalmHomeScreenState();
 }
@@ -30,6 +33,12 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   int trustRevision = 0;
   bool failed = false;
   int sequence = 0;
+  CoreSignIn? attempt;
+  bool coreOffered = false;
+  bool coreBusy = false;
+  String? coreStatus;
+  DateTime? coreChecked;
+  StreamSubscription<Uri>? links;
   late StreamSubscription<void> subscription;
   late Timer timer;
   ControlPlaneClient get client => widget.client;
@@ -108,9 +117,15 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   }
 
   void changeSurface(bool connected) {
+    attempt = null;
+    sessions.setCarPlayConnected(connected);
+    resetWorkspace();
+  }
+
+  /// Discards everything that belonged to the previous session.
+  void resetWorkspace() {
     trust?.invalidate();
     trust = null;
-    sessions.setCarPlayConnected(connected);
     if (home != null) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       ScaffoldMessenger.of(context).clearSnackBars();
@@ -123,9 +138,89 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     refresh();
   }
 
+  Future<void> findCore() async {
+    if (coreOffered || sessions.carPlayConnected || sessions.core != null) return;
+    final now = DateTime.now();
+    final last = coreChecked;
+    if (last != null && now.difference(last) < const Duration(seconds: 30)) return;
+    coreChecked = now;
+    final found = await coreEnabled(client.origin);
+    if (mounted && found) setState(() => coreOffered = true);
+  }
+
+  /// Runs one step of Core sign-in and shows the status it returns.
+  Future<void> runCore(Future<String?> Function() step) async {
+    if (coreBusy) return;
+    setState(() {
+      coreBusy = true;
+      coreStatus = null;
+    });
+    String? status;
+    try {
+      status = await step();
+    } catch (e) {
+      final denied = e is CoreSsoException && e.reason == CoreFailure.denied;
+      if (mounted) status = denied ? t.coreDenied : t.coreFailed;
+    }
+    if (!mounted) return;
+    setState(() {
+      coreBusy = false;
+      coreStatus = status;
+    });
+  }
+
+  Future<void> startCore() => runCore(() async {
+    attempt = null;
+    final next = CoreSignIn(client.origin, await CoreProvider.find(client.origin));
+    if (!mounted || sessions.carPlayConnected) return null;
+    attempt = next;
+    if (await openBrowser(next.authorizationUrl)) return mounted ? t.coreContinue : null;
+    attempt = null;
+    throw const CoreSsoException(CoreFailure.failed, 'no browser');
+  });
+
+  Future<void> finishCore(Uri link) async {
+    final current = attempt;
+    if (current == null) return;
+    await runCore(() async {
+      // A link for another attempt fails here and leaves this one open.
+      final code = current.codeFrom(link);
+      attempt = null;
+      await client.signIn(await current.exchange(code));
+      if (mounted) resetWorkspace();
+      return null;
+    });
+  }
+
+  Future<bool> openBrowser(Uri url) async {
+    try {
+      return await platform.invokeMethod<bool>('openUrl', '$url') ?? false;
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<void> signOut() async {
+    final core = sessions.core;
+    final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(t.coreSignOut),
+      content: Text(t.coreSignOutHelp),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.confirm)),
+      ],
+    ));
+    if (approved != true || !mounted || core == null || !identical(core, sessions.core)) return;
+    final done = sessions.signOut();
+    resetWorkspace();
+    if (await done || await openBrowser(core.logoutUrl)) return;
+    if (mounted) message(t.coreSignOutFailed);
+  }
+
   @override
   void initState() {
     super.initState();
+    links = widget.callbacks?.links.listen(finishCore);
     subscription = client.changes().listen((_) => refresh());
     timer = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
     platform.setMethodCallHandler((call) async {
@@ -160,6 +255,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     platform.setMethodCallHandler(null);
     timer.cancel();
     subscription.cancel();
+    links?.cancel();
     input.dispose();
     trust?.invalidate();
     client.close();
@@ -185,8 +281,11 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     setState(() {
       home = result;
       failed = result == null;
+      if (result != null) coreStatus = null;
     });
-    if (result != null) {
+    if (result == null) {
+      findCore();
+    } else {
       TrustClient? next;
       try {
         next = await TrustClient.discover(client);
@@ -302,6 +401,33 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     }
   }
 
+  Widget signedOut() {
+    final offered = coreOffered && sessions.core == null && !sessions.carPlayConnected;
+    final status = coreStatus ?? (sessions.coreEnded ? t.coreEnded : null);
+    void retry() {
+      coreChecked = null;
+      refresh();
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+        if (offered) ...[
+          if (status != null)
+            Semantics(liveRegion: true, child: Text(status, textAlign: TextAlign.center)),
+          FilledButton.icon(
+            onPressed: coreBusy ? null : startCore,
+            icon: const Icon(Icons.login),
+            label: Text(t.coreSignIn),
+          ),
+          Text(t.coreHint, textAlign: TextAlign.center),
+          OutlinedButton(onPressed: retry, child: Text(t.retry)),
+        ] else
+          FilledButton(onPressed: retry, child: Text(t.retry)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = home;
@@ -312,11 +438,14 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
       onPressed: () => Navigator.push(context,
           MaterialPageRoute<void>(builder: (_) => const HelpAssistantScreen())),
     );
+    final account = [
+      if (sessions.core != null)
+        IconButton(icon: const Icon(Icons.logout), tooltip: t.coreSignOut, onPressed: signOut),
+    ];
     if (h == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Command Center Mobile'), actions: [help]),
-        body: Center(child: failed ? FilledButton(onPressed: refresh, child: Text(t.retry))
-            : const CircularProgressIndicator()),
+        appBar: AppBar(title: const Text('Command Center Mobile'), actions: [help, ...account]),
+        body: Center(child: failed ? signedOut() : const CircularProgressIndicator()),
       );
     }
     final core = trust;
@@ -334,6 +463,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
                 }, child: Text(t.undo))),
           ]))),
         help,
+        ...account,
       ]),
       body: SafeArea(child: RefreshIndicator(onRefresh: refresh, child: ListView(
         padding: const EdgeInsets.all(16),
