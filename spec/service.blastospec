@@ -37,7 +37,7 @@
   },
   "trust_guardrails": {
     "repository": "blastoinc/core",
-    "contract": "spec/trust-guardrails.blasto.json",
+    "contract": "spec/trust-guardrails.blasto.blastospec",
     "discovery": "GET /api/capabilities",
     "path": "capabilities.trust_guardrails",
     "optional": true,
@@ -88,5 +88,12 @@
     "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
     "groups":["all","any","not"]
   },
+  "invariants": [
+    {
+      "id": "compiled-only-distribution",
+      "rule": "Customer builds are Flutter release builds (flutter build with --release). Ship only compiled output: no source checkout, raw source, source maps, tests or specs. A release must not ship if its artifact includes source files or source maps. Keep installation easy.",
+      "severity": "must"
+    }
+  ],
   "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","carplay","audit","undo","help-assistant","core-sso","trust_guardrails"]
 }

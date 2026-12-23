@@ -23,8 +23,8 @@ function scan(dir) {
       scan(file);
       continue;
     }
-    if (/\.(json|arb)$/i.test(file)) json(file);
-    if (!/\.(json|arb|md|m?js|tsx?|dart|ya?ml|xml|plist|strings|kts?|swift|pbxproj|xcconfig|storyboard|properties|toml|gitignore)$/i.test(file)) continue;
+    if (/\.(json|blastospec|arb)$/i.test(file)) json(file);
+    if (!/\.(json|blastospec|arb|md|m?js|tsx?|dart|ya?ml|xml|plist|strings|kts?|swift|pbxproj|xcconfig|storyboard|properties|toml|gitignore)$/i.test(file)) continue;
     const source = read(file);
     assert(!banned.some(name => source.toLowerCase().includes(name)), file + ' contains retired branding');
     assert.doesNotMatch(source, unofficial, file + ' contains an unofficial product name');
@@ -33,8 +33,8 @@ function scan(dir) {
 }
 scan('.');
 
-const service = json('spec/service.json');
-const i18n = json('spec/i18n.json');
+const service = json('spec/service.blastospec');
+const i18n = json('spec/i18n.blastospec');
 for (const [kind, spec] of Object.entries({ service, i18n })) {
   assert.equal(spec.schema, 'blasto.' + kind + '.v5');
   assert.equal(spec.version, 5);
