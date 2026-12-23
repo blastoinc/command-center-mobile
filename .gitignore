@@ -20,3 +20,5 @@ ios/Flutter/ephemeral/
 ios/Pods/
 ios/Runner/GeneratedPluginRegistrant.*
 **/xcuserdata/
+
+docs/blastospec-drift.md
