@@ -192,6 +192,30 @@ for (const [flag, routes] of Object.entries(trust.features)) {
     assert(consumer.includes(path), 'Missing Core route ' + path);
   }
 }
+const { sso } = service;
+assert(service.capabilities.includes('core-sso'));
+for (const [key, value] of Object.entries(api.sso)) assert.deepEqual(sso[key], value, 'sso.' + key);
+assert.equal(sso.optional, true);
+assert.equal(sso.codeChallengeMethod, 'S256');
+assert.equal(sso.surface, 'mobile');
+assert.match(sso.redirectUri, /^blasto-[a-z-]{1,40}:\/\/auth\/callback$/);
+const core = read('lib/services/core_sso.dart');
+for (const value of [sso.clientId, sso.redirectUri, sso.scope, sso.login, sso.surface, ...sso.status]) {
+  assert(core.includes("'" + value + "'"), 'Core sign-in does not use ' + value);
+}
+assert(core.includes(sso.discovery));
+assert.match(core, /request\.followRedirects = false/);
+const scheme = sso.redirectUri.split(':')[0];
+assert(read('ios/Runner/Info.plist').includes('<key>CFBundleURLSchemes</key><array><string>' + scheme + '</string></array>'));
+assert(read('android/app/src/main/AndroidManifest.xml')
+  .includes('android:scheme="' + scheme + '" android:host="auth" android:pathPrefix="/callback"'));
+for (const method of ['coreSession', 'adoptCoreSession', 'saveCoreSession', 'clearSessions', 'openUrl']) {
+  assert(sessions.includes("'" + method + "'") || home.includes("'" + method + "'"), 'Unused channel method ' + method);
+  assert(android.includes('"' + method + '" ->'), 'Missing Android method ' + method);
+  assert(scene.includes('case "' + method + '":'), 'Missing iOS method ' + method);
+}
+assert.match(sessions, /token == core\?\.accessToken\) throw SessionUnavailable/);
+
 for (const language of ['en', 'es']) {
   const arb = json('lib/l10n/app_' + language + '.arb');
   const catalog = json('locales/' + language + '.json');

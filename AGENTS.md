@@ -9,6 +9,16 @@ Work from the Flutter package root. Keep the iOS, Android and Apple CarPlay clie
 
 Use Node 22 for `node scripts/validate-repo.mjs`. Leave dependency installation, Flutter localization generation, analysis and tests to GitHub Actions. Keep generated files out of source control.
 
+## Blasto Core sign-in
+
+Treat Core sign-in as optional and offer it only when the Worker reports `sso_enabled`. Keep the `sso` blocks in [spec/service.json](spec/service.json) and [contracts/api-v1.json](contracts/api-v1.json) aligned. Accept only HTTPS Core endpoints on the issuer's origin, never follow redirects and check state, nonce and the ID token claims.
+
+- Request the `mobile` surface. CarPlay keeps its own provisioned session and fails closed without one.
+- Save a sign-in only after the Worker accepts its token. It then replaces both provisioned sessions. Never fall back to them.
+- Send the access token only to the Worker. Send refresh and ID tokens only to Core. Core accepts each refresh token once, so share renewals.
+- Keep the Trust & Guardrails session through token renewals. Discard it on sign-in, sign-out and surface changes.
+- Test changes in `test/core_sso_test.dart`, including the provisioned session without Core.
+
 ## Trust & Guardrails
 
 Keep the optional Core v1 consumer in [spec/service.json](spec/service.json) aligned with blastoinc/core's spec/trust-guardrails.blasto.json. Check the nested version, base and individual flags. Use the provisioned HTTPS origin and bound session. Core owns fleet:manage, MFA, owner checks, identity, risk floors, redaction and enforcement. Never log lease tokens or retry writes automatically. On CarPlay allow emergency pause and spoken approval of pending message.send only. Keep resume, undo and management on mobile. Test capability loss, stale sessions, negative decisions and wire formats.

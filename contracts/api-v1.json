@@ -16,6 +16,20 @@
     "format": "data: {\"refresh\":true}\n\n",
     "handling": "Refetch the scoped home view on each data line. Reconnect after one second when the stream ends."
   },
+  "sso": {
+    "repository": "blastoinc/core",
+    "optional": true,
+    "status": ["/api/auth/sso/status","/api/auth/status","/api/auth/session"],
+    "enabledField": "sso_enabled",
+    "login": "/api/auth/sso/login",
+    "discovery": "/.well-known/openid-configuration",
+    "flow": "authorization_code",
+    "codeChallengeMethod": "S256",
+    "clientId": "command-center-mobile",
+    "scope": "openid profile email",
+    "surface": "mobile",
+    "redirectUri": "blasto-command-center://auth/callback"
+  },
   "routes": [
     "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements",
     "POST /api/entitlements/sync","POST /api/entitlements/dismiss","GET /api/bots",

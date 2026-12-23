@@ -20,6 +20,12 @@ Seleccione Deme un resumen o elija Cola urgente para escuchar un asunto. Escuche
 
 CarPlay necesita su propia sesión del espacio de trabajo. Si no está disponible, estaciónese antes de verificar su acceso en el teléfono.
 
+## Inicie sesión con Blasto Core
+
+Si aparece Iniciar sesión con Blasto Core, toque esa opción y termine en el navegador. El mismo inicio de sesión sirve para las demás aplicaciones de Blasto. Para cerrar sesión, toque el icono de salida en la parte superior de la pantalla de inicio y seleccione Confirmar. Se cerrará su sesión en todas las aplicaciones de Blasto y se eliminará la sesión de CarPlay de este teléfono.
+
+Después de iniciar sesión con Blasto Core, pida a su administrador que vuelva a configurar el acceso de CarPlay.
+
 ## Compruebe su acceso
 
 Lo que ve depende de su espacio de trabajo, sus permisos y los productos, las tiendas y los equipos que tiene asignados. Si falta un elemento después de actualizar la pantalla, pida a su administrador que compruebe sus permisos.

@@ -7,6 +7,7 @@
   "register":{"es-ES":"usted"},
   "keyParity":true,
   "placeholderParity":true,
+  "sso":{"sharedPrefix":"core_","localizedErrors":true,"serverMessagesDisplayed":false},
   "trust_guardrails":{"localizedErrors":true,"localizedDates":true,"localizedNumbers":true,"preserveWireKeys":true},
   "catalogs":["locales","lib/l10n"]
 }

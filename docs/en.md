@@ -20,6 +20,12 @@ Choose Brief Me for a summary or Urgent Queue to hear an item. Listen to the pro
 
 CarPlay needs its own workspace session. If it is unavailable, park before checking your access on the phone.
 
+## Sign in with Blasto Core
+
+If you see Sign in with Blasto Core, tap it and finish in your browser. The same sign-in works in your other Blasto apps. To sign out, tap the exit icon at the top of the home screen and choose Confirm. This signs you out of every Blasto app and removes the CarPlay session from this phone.
+
+After you sign in with Blasto Core, ask your administrator to set up CarPlay access again.
+
 ## Check your access
 
 Your workspace, permissions and assigned products, stores and teams determine what you see. If an item is missing after a refresh, ask your administrator to check your access.

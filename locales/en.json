@@ -207,5 +207,14 @@
   "carplay_surface": "CarPlay",
   "api_surface": "API",
   "web_surface": "Web",
-  "worker_surface": "Worker"
+  "worker_surface": "Worker",
+  "core_sign_in": "Sign in with Blasto Core",
+  "core_hint": "One sign-in works across all Blasto apps.",
+  "core_continue": "Continue in your browser to sign in.",
+  "core_denied": "Sign-in was canceled or your account does not have access.",
+  "core_failed": "Unable to sign in with Blasto Core. Please try again.",
+  "core_ended": "Your Blasto Core session has ended. Please sign in again.",
+  "core_sign_out": "Sign out of all Blasto apps",
+  "core_sign_out_help": "This ends your Blasto Core session in every Blasto app and removes the CarPlay session from this phone.",
+  "core_sign_out_failed": "Signed out on this phone. Unable to confirm sign-out in your other Blasto apps."
 }

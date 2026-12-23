@@ -20,6 +20,16 @@ Keep the mobile value as the raw token. For CarPlay, store a UTF-8 JSON string w
 - The Worker sends refresh signals over `GET /api/sync/stream`. Each signal prompts a new scoped `GET /api/home`. The client reconnects after one second and also refreshes every 30 seconds.
 - The Worker controls authorization, entitlements and action classification. Before a Chief of Staff turn, the client checks that the Worker reports `astra-6.3-ultra`. There is no fallback model.
 
+## Blasto Core sign-in
+
+When the Worker reports `sso_enabled`, the signed-out screen shows **Sign in with Blasto Core**. The [OIDC client](lib/services/core_sso.dart) finds Core from the Worker's `/api/auth/sso/login` redirect, opens the system browser and returns to `blasto-command-center://auth/callback`. It uses an authorization code with PKCE S256. One login works across Blasto apps.
+
+Core needs a public client named `command-center-mobile` for the `command_center` app, with that redirect URI. The Worker must accept the client ID in `SSO_CLIENT_ID`. The app requests the `mobile` surface, which Core signs into the token.
+
+The app checks the new token with the Worker, then stores the tokens and removes both provisioned sessions, because they can belong to another workspace. Tokens are kept in the iOS Keychain service `dev.blasto.command.center.session.core` or the Android private `workspace` preference `session_core`, and are renewed before they expire. CarPlay never uses the Core token. Provision its session again after a Core sign-in.
+
+**Sign out of all Blasto apps** clears every session on the phone and ends the Core session. If Core does not confirm, the Core sign-out page opens in the browser. A sign-out in another Blasto app takes effect here when the Worker or Core refuses the session. Provisioned sessions work as before without Core.
+
 ## Trust & Guardrails
 
 The optional [Core v1 client](lib/services/trust_client.dart) uses the same HTTPS origin and provisioned surface sessions. Deployments must route /api/trust to Core and expose capabilities.trust_guardrails through /api/capabilities. The [service spec](spec/service.json) lists the supported flags separately from the Worker contract. Older deployments keep the existing home screen. The nested version must be v1 and the base must be /api/trust.

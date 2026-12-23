@@ -15,6 +15,26 @@
     "sessionSurfaces": ["mobile", "carplay"],
     "originDefine": "COMMAND_CENTER_URL"
   },
+  "sso": {
+    "repository": "blastoinc/core",
+    "optional": true,
+    "status": ["/api/auth/sso/status","/api/auth/status","/api/auth/session"],
+    "enabledField": "sso_enabled",
+    "login": "/api/auth/sso/login",
+    "discovery": "/.well-known/openid-configuration",
+    "flow": "authorization_code",
+    "codeChallengeMethod": "S256",
+    "clientId": "command-center-mobile",
+    "scope": "openid profile email",
+    "surface": "mobile",
+    "redirectUri": "blasto-command-center://auth/callback",
+    "browser": "system",
+    "storage": "Native session store. A Core sign-in replaces both provisioned sessions.",
+    "refresh": "Single use, shared by concurrent requests",
+    "signOut": {"endpoint":"end_session_endpoint","idTokenHint":true,"scope":"all Blasto apps","clears":["core","mobile","carplay"]},
+    "carplay": "Requires its own provisioned session. Never uses the Core token.",
+    "withoutCore": "Provisioned sessions are unchanged"
+  },
   "trust_guardrails": {
     "repository": "blastoinc/core",
     "contract": "spec/trust-guardrails.blasto.json",
@@ -68,5 +88,5 @@
     "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
     "groups":["all","any","not"]
   },
-  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","carplay","audit","undo","help-assistant","trust_guardrails"]
+  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","carplay","audit","undo","help-assistant","core-sso","trust_guardrails"]
 }

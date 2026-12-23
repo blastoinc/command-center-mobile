@@ -2,6 +2,8 @@ package dev.blasto.command.center
 
 import android.app.*
 import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +31,13 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "session" -> reply.success(getSharedPreferences("workspace", MODE_PRIVATE).getString("session", null))
                 "carplaySession" -> reply.success(getSharedPreferences("workspace", MODE_PRIVATE).getString("session_carplay", null))
+                "coreSession" -> reply.success(workspace().getString("session_core", null))
+                "adoptCoreSession" -> save(reply, workspace().edit().putString("session_core", call.arguments as String)
+                    .remove("session").remove("session_carplay"))
+                "saveCoreSession" -> save(reply, workspace().edit().putString("session_core", call.arguments as String))
+                "clearSessions" -> save(reply, workspace().edit()
+                    .remove("session_core").remove("session").remove("session_carplay"))
+                "openUrl" -> reply.success(openUrl(call.arguments as? String))
                 "isCarplayConnected" -> reply.success(false)
                 "speak" -> speak(call.arguments as? String, reply)
                 "listen" -> {
@@ -63,6 +72,23 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> reply.notImplemented()
             }
+        }
+    }
+
+    private fun workspace() = getSharedPreferences("workspace", MODE_PRIVATE)
+
+    private fun save(reply: MethodChannel.Result, change: SharedPreferences.Editor) {
+        if (change.commit()) reply.success(null) else reply.error("storage", null, null)
+    }
+
+    private fun openUrl(value: String?): Boolean {
+        val url = Uri.parse(value ?: return false)
+        if (url.scheme != "https") return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 
