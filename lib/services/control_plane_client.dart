@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import '../models/control.dart';
+import '../models/trust.dart';
 import 'guards.dart';
 import 'session_manager.dart';
 
@@ -25,12 +26,13 @@ class ControlPlaneClient {
     _http = null;
   }
 
-  Future<HttpClientResponse> _open(String path, WorkspaceSession session, [Json? body]) async {
+  Future<HttpClientResponse> _open(String path, WorkspaceSession session,
+      [Json? body, String? method, bool core = false]) async {
     if (origin.scheme != 'https') throw StateError('HTTPS required');
     sessions.checkCurrent(session.generation);
     if (_closed) throw SessionUnavailable();
     final http = _http ??= HttpClient();
-    final request = await http.openUrl(body == null ? 'GET' : 'POST', origin.resolve('/api$path'));
+    final request = await http.openUrl(method ?? (body == null ? 'GET' : 'POST'), origin.resolve('/api$path'));
     if (_closed || session.generation != sessions.generation) {
       request.abort();
       throw SessionUnavailable();
@@ -38,13 +40,14 @@ class ControlPlaneClient {
     request.followRedirects = false;
     request.headers.set('Authorization', 'Bearer ${session.token}');
     request.headers.set('X-Surface', session.surface);
+    if (core) request.headers.set('X-Blasto-Surface', session.surface);
     request.headers.set('Accept-Language', language);
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
     final response = await request.close();
-    if (response.statusCode != 200) {
+    if (!core && response.statusCode != 200) {
       await response.drain<void>();
       throw HttpException('HTTP ${response.statusCode}');
     }
@@ -64,6 +67,35 @@ class ControlPlaneClient {
       AstraEnforcementGuard().verify(await _json('/capabilities', session));
     }
     return _json(path, session, body);
+  }
+
+  Future<Json> capabilities(WorkspaceSession session) => _json('/capabilities', session);
+
+  Future<Object> trustRequest(WorkspaceSession bound, String method, String path,
+      {Json? body, bool csv = false}) async {
+    final session = await sessions.requireSession(surface: bound.surface);
+    sessions.checkCurrent(bound.generation);
+    if (session.token != bound.token) throw SessionUnavailable();
+    final response = await _open('/trust$path', session, body, method, true);
+    final data = await utf8.decoder.bind(response).join();
+    sessions.checkCurrent(bound.generation);
+    if (csv && response.statusCode == 200 &&
+        response.headers.contentType?.mimeType == 'text/csv') {
+      return data;
+    }
+    final Object? result;
+    try {
+      result = jsonDecode(data);
+    } on FormatException {
+      throw const TrustFailure('invalid_response');
+    }
+    if (result is! Json || result['api_version'] != 'v1') {
+      throw const TrustFailure('invalid_response');
+    }
+    if (response.statusCode != 200 || result['ok'] != true || csv) {
+      throw TrustFailure(result['code'] ?? 'invalid_response');
+    }
+    return result;
   }
 
   Stream<void> changes() async* {

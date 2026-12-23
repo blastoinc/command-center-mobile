@@ -8,3 +8,7 @@ Work from the Flutter package root. Keep the iOS, Android and Apple CarPlay clie
 - Follow [spec/i18n.json](spec/i18n.json). Maintain English and formal Spanish (usted) keys and placeholders in both `locales/` and `lib/l10n/`. Keep Command Center, Command Center Mobile and Command Center Web literal in all locales.
 
 Use Node 22 for `node scripts/validate-repo.mjs`. Leave dependency installation, Flutter localization generation, analysis and tests to GitHub Actions. Keep generated files out of source control.
+
+## Trust & Guardrails
+
+Keep the optional Core v1 consumer in [spec/service.json](spec/service.json) aligned with blastoinc/core's spec/trust-guardrails.blasto.json. Check the nested version, base and individual flags. Use the provisioned HTTPS origin and bound session. Core owns fleet:manage, MFA, owner checks, identity, risk floors, redaction and enforcement. Never log lease tokens or retry writes automatically. On CarPlay allow emergency pause and spoken approval of pending message.send only. Keep resume, undo and management on mobile. Test capability loss, stale sessions, negative decisions and wire formats.

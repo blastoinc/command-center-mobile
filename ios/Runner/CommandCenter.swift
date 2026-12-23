@@ -171,7 +171,25 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate {
                 }
                 return row
             }
-            let main = [CPListSection(items: triggers)]
+            let revision = data["revision"] as? Int ?? -1
+            var controls = [CPListItem]()
+            for target in data["pauses"] as? [[String:String]] ?? [] {
+                let row = CPListItem(text: target["title"], detailText: nil)
+                row.handler = { _, done in
+                    done()
+                    bridge.invokeMethod("trustPause", arguments: ["revision": revision, "id": target["id"] ?? ""])
+                }
+                controls.append(row)
+            }
+            if let title = data["review"] as? String {
+                let row = CPListItem(text: title, detailText: nil)
+                row.handler = { _, done in
+                    done()
+                    bridge.invokeMethod("trustReview", arguments: ["revision": revision])
+                }
+                controls.insert(row, at: min(1, controls.count))
+            }
+            let main = [CPListSection(items: triggers + controls)]
             if let menu = self.menu { menu.updateSections(main) }
             else {
                 let menu = CPListTemplate(title: "Command Center Mobile", sections: main)

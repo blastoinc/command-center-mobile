@@ -15,6 +15,35 @@
     "sessionSurfaces": ["mobile", "carplay"],
     "originDefine": "COMMAND_CENTER_URL"
   },
+  "trust_guardrails": {
+    "repository": "blastoinc/core",
+    "contract": "spec/trust-guardrails.blasto.json",
+    "discovery": "GET /api/capabilities",
+    "path": "capabilities.trust_guardrails",
+    "optional": true,
+    "api_version": "v1",
+    "base": "/api/trust",
+    "permission": "fleet:manage",
+    "features": {
+      "risk_tiers": ["read", "write_reversible", "high_risk"],
+      "approvals": ["GET /approvals", "POST /approvals/:id/approve", "POST /approvals/:id/deny"],
+      "hard_caps": ["GET /caps", "PUT /caps", "GET /usage"],
+      "audit": ["GET /audit", "GET /audit/export"],
+      "undo": ["POST /audit/:id/undo"],
+      "scoped_leases": ["POST /leases", "POST /leases/verify", "POST /leases/:id/revoke"],
+      "secret_redaction": ["POST /redact"],
+      "kill_switch": ["GET /kill-switch", "POST /kill-switch/pause", "POST /kill-switch/resume"],
+      "dry_run": ["POST /dry-run"],
+      "circuit_breakers": ["GET /breakers", "POST /breakers/:id/reset"]
+    },
+    "carplay": {
+      "boundSessionRequired": true,
+      "spoken_carplay": ["message.send"],
+      "spoken_confirmation": true,
+      "emergencyPause": ["user", "bot", "store", "org"],
+      "resume": false
+    }
+  },
   "ai": {"model_id":"astra-6.3-ultra","env":"ASTRA_MODEL_ID","fallback":false,"gateway":"/api/chief-of-staff/turn"},
   "routes": [
     "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements",
@@ -39,5 +68,5 @@
     "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
     "groups":["all","any","not"]
   },
-  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","carplay","audit","undo","help-assistant"]
+  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","carplay","audit","undo","help-assistant","trust_guardrails"]
 }
