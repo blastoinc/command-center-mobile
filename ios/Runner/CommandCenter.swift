@@ -45,6 +45,13 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
                     try SessionVault.remove([SessionVault.core, SessionVault.mobile, SessionVault.carplay])
                     return nil
                 }
+            case "themePreference":
+                reply(UserDefaults.standard.string(forKey: "theme_preference") ?? "system")
+            case "saveThemePreference":
+                let value = call.arguments as? String ?? "system"
+                UserDefaults.standard.set(["system", "light", "dark"].contains(value) ? value : "system",
+                    forKey: "theme_preference")
+                reply(nil)
             case "openUrl":
                 guard let text = call.arguments as? String, let url = URL(string: text), url.scheme == "https" else {
                     reply(false); return

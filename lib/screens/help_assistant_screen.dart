@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/blasto_theme.dart';
 
 class HelpAssistantScreen extends StatefulWidget {
   const HelpAssistantScreen({super.key});
@@ -30,7 +31,11 @@ class _HelpAssistantScreenState extends State<HelpAssistantScreen> {
           builder: (context, snapshot) {
             if (snapshot.hasError) return Center(child: Text(t.invalid));
             if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(width: 120, child: BrandRule()),
+                SizedBox(height: 16),
+                CircularProgressIndicator(),
+              ]));
             }
             final paragraphs = snapshot.requireData.trim().split(RegExp(r'\r?\n\r?\n'));
             return SingleChildScrollView(

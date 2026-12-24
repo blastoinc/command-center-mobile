@@ -10,5 +10,6 @@
   "sso":{"sharedPrefix":"core_","localizedErrors":true,"serverMessagesDisplayed":false},
   "trust_guardrails":{"localizedErrors":true,"localizedDates":true,"localizedNumbers":true,"preserveWireKeys":true},
   "app_switcher":{"sharedPrefix":"switcher_","arbPrefix":"switcher","literalAppNames":true},
+  "theme":{"sharedPrefix":"theme_","arbPrefix":"theme","values":["system","light","dark"]},
   "catalogs":["locales","lib/l10n"]
 }

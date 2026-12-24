@@ -20,6 +20,10 @@ Seleccione Deme un resumen o elija Cola urgente para escuchar un asunto. Escuche
 
 CarPlay necesita su propia sesión del espacio de trabajo. Si no está disponible, estaciónese antes de verificar su acceso en el teléfono.
 
+## Cambie el tema
+
+Toque Apariencia en la pantalla de inicio. Elija Sistema, Claro u Oscuro. Sistema sigue la apariencia de este dispositivo. Claro usa Iridescent Horizon y Oscuro usa Dusk Atelier. Este teléfono recuerda su elección. Después de iniciar sesión con Blasto Core, la misma elección se guarda en su perfil de Core si Core lo admite.
+
 ## Inicie sesión con Blasto Core
 
 Si aparece Iniciar sesión con Blasto Core, toque esa opción y termine en el navegador. El mismo inicio de sesión sirve para las demás aplicaciones de Blasto. Para cerrar sesión, toque el icono de salida en la parte superior de la pantalla de inicio y seleccione Confirmar. Se cerrará su sesión en todas las aplicaciones de Blasto y se eliminará la sesión de CarPlay de este teléfono.

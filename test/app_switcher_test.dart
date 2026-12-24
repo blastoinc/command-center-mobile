@@ -5,6 +5,7 @@ import 'package:command_center_mobile/l10n/app_localizations.dart';
 import 'package:command_center_mobile/models/control.dart';
 import 'package:command_center_mobile/screens/app_switcher_bar.dart';
 import 'package:command_center_mobile/services/app_switcher.dart';
+import 'package:command_center_mobile/theme/blasto_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -28,7 +29,7 @@ Json response(List<Json> apps, {int revision = 1}) => {
 };
 
 Widget host(SwitcherController controller, String language, {bool dark = false}) => MaterialApp(
-  theme: dark ? ThemeData.dark() : ThemeData.light(),
+  theme: blastoTheme(dark ? Brightness.dark : Brightness.light),
   locale: Locale(language),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -173,7 +174,7 @@ void main() {
     final tile = tester.widgetList<Container>(find.byType(Container)).singleWhere(
         (item) => item.child is Image);
     final ring = (tile.foregroundDecoration! as BoxDecoration).border! as Border;
-    expect(ring.top.color, const Color.fromRGBO(169, 167, 157, 0.70));
+    expect(ring.top.color, BlastoColors.dark.muted.withValues(alpha: 0.70));
     expect(ring.top.width, 1);
     await tester.tap(find.text('Command Center'));
     await tester.pumpAndSettle();

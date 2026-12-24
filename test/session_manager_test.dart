@@ -9,6 +9,7 @@ import 'package:command_center_mobile/services/car_play_voice_controller.dart';
 import 'package:command_center_mobile/services/control_plane_client.dart';
 import 'package:command_center_mobile/services/trust_client.dart';
 import 'package:command_center_mobile/services/session_manager.dart';
+import 'package:command_center_mobile/theme/blasto_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -436,6 +437,7 @@ void main() {
     });
     transport.response = {'approvals': [message]};
     await tester.pumpWidget(MaterialApp(
+      theme: blastoTheme(Brightness.light),
       locale: const Locale('es'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

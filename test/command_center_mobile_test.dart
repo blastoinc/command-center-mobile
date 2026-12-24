@@ -8,6 +8,7 @@ import 'package:command_center_mobile/services/car_play_voice_controller.dart';
 import 'package:command_center_mobile/services/control_plane_client.dart';
 import 'package:command_center_mobile/services/guards.dart';
 import 'package:command_center_mobile/services/session_manager.dart';
+import 'package:command_center_mobile/theme/blasto_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,7 @@ class FakeClient extends ControlPlaneClient {
   Stream<void> changes() => const Stream<void>.empty();
 
   @override
-  Future<Json> call(String path, {Json? body, String? surface}) async {
+  Future<Json> call(String path, {Json? body, String? surface, String? method}) async {
     if (path == '/entitlements') {
       return {'api_version': '1', 'switcher': {'current_app': 'command-center',
         'revision': 0, 'entitled_apps': <Json>[]}};
@@ -84,6 +85,8 @@ class _HelpAssetBundle extends PlatformAssetBundle {
 }
 
 Widget app(Widget screen, {Locale? locale}) => MaterialApp(
+  theme: blastoTheme(Brightness.light),
+  darkTheme: blastoTheme(Brightness.dark),
   locale: locale,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,

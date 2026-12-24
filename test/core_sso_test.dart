@@ -10,6 +10,7 @@ import 'package:command_center_mobile/services/core_callbacks.dart';
 import 'package:command_center_mobile/services/core_sso.dart';
 import 'package:command_center_mobile/services/session_manager.dart';
 import 'package:command_center_mobile/services/trust_client.dart';
+import 'package:command_center_mobile/theme/blasto_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -568,6 +569,8 @@ void main() {
   });
 
   Widget app(ControlPlaneClient client, CoreCallbacks callbacks, String language) => MaterialApp(
+    theme: blastoTheme(Brightness.light),
+    darkTheme: blastoTheme(Brightness.dark),
     locale: Locale(language),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,

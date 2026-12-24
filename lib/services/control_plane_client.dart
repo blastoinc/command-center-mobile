@@ -70,19 +70,19 @@ class ControlPlaneClient {
     return response;
   }
 
-  Future<Json> _json(String path, WorkspaceSession session, [Json? body]) async {
-    final response = await _open(path, session, body);
+  Future<Json> _json(String path, WorkspaceSession session, [Json? body, String? method]) async {
+    final response = await _open(path, session, body, method);
     final data = await utf8.decoder.bind(response).join();
     sessions.checkCurrent(session.generation);
     return jsonDecode(data) as Json;
   }
 
-  Future<Json> call(String path, {Json? body, String? surface}) async {
+  Future<Json> call(String path, {Json? body, String? surface, String? method}) async {
     final session = await sessions.requireSession(surface: surface);
     if (path == '/chief-of-staff/turn') {
       AstraEnforcementGuard().verify(await _json('/capabilities', session));
     }
-    return _json(path, session, body);
+    return _json(path, session, body, method);
   }
 
   /// Keeps a Core sign-in only after the Worker accepts its token.

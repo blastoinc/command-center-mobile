@@ -9,3 +9,5 @@ For Core sign-in, follow the `sso` block in the service spec and contract. Keep 
 For Trust & Guardrails, maintain the optional Core feature map separately from the Worker route list. Follow the Core v1 and CarPlay restrictions in AGENTS.md. Keep simulation free of execution and use only Core's redacted previews. Preserve localized errors and discard scoped state on access changes.
 
 Follow the `compiled-only-distribution` invariant in [spec/service.blastospec](spec/service.blastospec) for every customer release.
+
+Keep the locked 06 light and 03 dark themes and `theme_preference` support described in the service spec.

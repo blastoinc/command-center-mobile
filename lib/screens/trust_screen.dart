@@ -10,6 +10,7 @@ import '../l10n/labels.dart';
 import '../models/control.dart';
 import '../models/trust.dart';
 import '../services/trust_client.dart';
+import '../theme/blasto_theme.dart';
 
 class TrustScreen extends StatefulWidget {
   final TrustClient client;
@@ -220,7 +221,8 @@ class _TrustScreenState extends State<TrustScreen> {
                 }),
                 if (busy) const LinearProgressIndicator(),
                 if (failure != null)
-                  Text(t.trustError(failure!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: StatusPill(t.trustError(failure!), tone: 'danger')),
                 Expanded(
                     child: ListView(
                         key: ValueKey(section),
@@ -275,7 +277,8 @@ class _TrustScreenState extends State<TrustScreen> {
         for (final approval in pending ?? <Approval>[])
           card([
             heading(approval.action),
-            Text('${t.riskTier} · ${t.trustLabel(approval.risk_tier)}'),
+            StatusPill('${t.riskTier} · ${t.trustLabel(approval.risk_tier)}',
+                tone: approval.risk_tier == 'high_risk' ? 'danger' : 'queued'),
             Text('${t.actorLabel} · ${approval.actor ?? approval.user}'),
             Text('${t.surfaceLabel} · ${t.trustLabel(approval.context.surface ?? '')}'),
             Text(date(approval.created_at)),
@@ -295,7 +298,8 @@ class _TrustScreenState extends State<TrustScreen> {
         for (final rule in rules ?? <Rule>[])
           card([
             heading('${rule.bot_id} · ${rule.service}'),
-            Text('${rule.open ? t.breakerOpen : t.breakerClosed} · ${t.trustLabel(rule.signal)}'),
+            StatusPill('${rule.open ? t.breakerOpen : t.breakerClosed} · ${t.trustLabel(rule.signal)}',
+                tone: rule.open ? 'danger' : 'success'),
             Text('${number(rule.threshold)} / ${number(rule.window_seconds)} ${t.seconds}'),
             if (rule.open) ...[
               field('reset/${rule.id}', t.reason),
@@ -323,8 +327,10 @@ class _TrustScreenState extends State<TrustScreen> {
         }),
         if (decision case final d?)
           card([
-            heading('${d.action} · ${t.trustLabel(d.decision)}'),
-            Text(t.trustLabel(d.risk_tier)),
+            heading(d.action),
+            StatusPill(t.trustLabel(d.decision), tone: d.decision == 'allow' ? 'success' : 'danger'),
+            StatusPill(t.trustLabel(d.risk_tier),
+                tone: d.risk_tier == 'high_risk' ? 'danger' : 'queued'),
             if (d.code != null) Text(t.trustError(d.code!)),
             heading(t.redactedPreview),
             SelectableText(pretty(d.preview)),
@@ -404,7 +410,7 @@ class _TrustScreenState extends State<TrustScreen> {
         }),
         if (usage case final u?) ...[
           heading(t.usageTitle),
-          if (u.frozen) Text(t.frozen, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          if (u.frozen) StatusPill(t.frozen, tone: 'danger'),
           if (u.alerts.isNotEmpty) heading(t.alerts),
           for (final alert in u.alerts) room(alert),
           for (final h in u.headroom) room(h),
@@ -492,7 +498,9 @@ class _TrustScreenState extends State<TrustScreen> {
         if (entries?.isEmpty == true) Text(t.clear),
         for (final entry in entries ?? <Audit>[])
           card([
-            heading('${entry.action} · ${t.trustLabel(entry.decision)}'),
+            heading(entry.action),
+            StatusPill(t.trustLabel(entry.decision),
+                tone: entry.decision == 'allow' ? 'success' : 'danger'),
             Text('${date(entry.at)} · ${entry.actor} · ${t.trustLabel(entry.context.surface ?? '')}'),
             Text('${entry.tenant} · ${t.trustLabel(entry.risk_tier)}'),
             if (entry.context.bot_id != null) Text('${t.botId} · ${entry.context.bot_id}'),
