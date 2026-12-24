@@ -75,7 +75,9 @@ class _TriggerState extends State<_Trigger> {
 
   Future<void> showApps() async {
     final controller = widget.controller;
-    if (controller.apps.length <= 1) return;
+    if (controller.apps.length <= 1) {
+      return;
+    }
     final colors = _Palette(context);
     final t = AppLocalizations.of(context)!;
     final target = await showModalBottomSheet<SwitcherApp>(
@@ -92,9 +94,13 @@ class _TriggerState extends State<_Trigger> {
           ? AnimationStyle.noAnimation : const AnimationStyle(duration: Duration(milliseconds: 240)),
       builder: (_) => _Sheet(controller),
     );
-    if (!mounted || !widget.enabled || controller.apps.length <= 1) return;
+    if (!mounted || !widget.enabled || controller.apps.length <= 1) {
+      return;
+    }
     focus.requestFocus();
-    if (target == null || target.id == currentApp) return;
+    if (target == null || target.id == currentApp) {
+      return;
+    }
     bool allowed() => mounted && widget.enabled && controller.apps.length > 1 &&
         controller.apps.contains(target);
     final opened = await target.open(allowed: allowed);
@@ -117,7 +123,9 @@ class _TriggerState extends State<_Trigger> {
         Icon(Icons.keyboard_arrow_down, size: 16, color: colors.muted),
       ],
     ]);
-    if (!interactive) return Padding(padding: const EdgeInsets.only(left: 8), child: mark);
+    if (!interactive) {
+      return Padding(padding: const EdgeInsets.only(left: 8), child: mark);
+    }
     return Semantics(
       label: AppLocalizations.of(context)!.switcherAriaLabel,
       child: TextButton(focusNode: focus, style: colors.button(), onPressed: showApps, child: mark),

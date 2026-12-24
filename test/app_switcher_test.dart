@@ -74,9 +74,15 @@ void main() {
     var revision = 1;
     final controller = SwitcherController((path) async {
       paths.add(path);
-      if (status == 0) throw const SocketException('offline');
-      if (status != 200) throw WorkerFailure(status);
-      if (path == '/entitlements') return {};
+      if (status == 0) {
+        throw const SocketException('offline');
+      }
+      if (status != 200) {
+        throw WorkerFailure(status);
+      }
+      if (path == '/entitlements') {
+        return {};
+      }
       return response(revision == 1 ? [current, vibe] : [current, core], revision: revision);
     });
     controller.bind('a');
@@ -102,7 +108,9 @@ void main() {
     final pending = Completer<Json>();
     var delayed = false;
     final controller = SwitcherController((_) async {
-      if (delayed) return pending.future;
+      if (delayed) {
+        return pending.future;
+      }
       return response([current, vibe]);
     });
     controller.bind('tenant/user');
@@ -126,14 +134,22 @@ void main() {
         allowed: () => valid,
         probe: (uri) async {
           calls.add('probe $uri');
-          if (scenario == 'probe error') throw Exception();
-          if (scenario == 'logout') valid = false;
+          if (scenario == 'probe error') {
+            throw Exception();
+          }
+          if (scenario == 'logout') {
+            valid = false;
+          }
           return scenario != 'missing';
         },
         launch: (uri, {required mode}) async {
           calls.add('$mode $uri');
-          if (mode == LaunchMode.inAppBrowserView) return true;
-          if (scenario == 'launch error') throw Exception();
+          if (mode == LaunchMode.inAppBrowserView) {
+            return true;
+          }
+          if (scenario == 'launch error') {
+            throw Exception();
+          }
           return scenario == 'success';
         },
       );

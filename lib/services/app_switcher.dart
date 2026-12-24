@@ -23,12 +23,16 @@ Uri? switcherOrigin(Object? value,
     return null;
   }
   final uri = Uri.tryParse(value);
-  if (uri == null || uri.port < 1 || uri.port > 65535) return null;
+  if (uri == null || uri.port < 1 || uri.port > 65535) {
+    return null;
+  }
   final host = uri.host;
   if (uri.scheme == 'http' && !(local && (host == 'localhost' || host == '127.0.0.1'))) {
     return null;
   }
-  if (host == '0.0.0.0' || host == '::' || host == 'example') return null;
+  if (host == '0.0.0.0' || host == '::' || host == 'example') {
+    return null;
+  }
   if (!host.contains(':')) {
     final labels = host.split('.');
     if (host.length > 253 ||
@@ -55,7 +59,9 @@ class SwitcherApp {
     Future<bool> Function(Uri) probe = canLaunchUrl,
     Future<bool> Function(Uri, {required LaunchMode mode}) launch = launchUrl,
   }) async {
-    if (id == currentApp || !allowed()) return false;
+    if (id == currentApp || !allowed()) {
+      return false;
+    }
     final scheme = _brands[id]!.$2;
     if (scheme != null) {
       final target = Uri.parse('${scheme}open');
@@ -84,14 +90,20 @@ class SwitcherPayload {
   static SwitcherPayload? parse(Json response) {
     final data = response['switcher'];
     if (response['api_version'] != '1' || data is! Json ||
-        data.length != 3 || data['current_app'] != currentApp) return null;
+        data.length != 3 || data['current_app'] != currentApp) {
+      return null;
+    }
     final revision = data['revision'];
     final rows = data['entitled_apps'];
-    if (revision is! int || revision < 0 || rows is! List || rows.length > 6) return null;
+    if (revision is! int || revision < 0 || rows is! List || rows.length > 6) {
+      return null;
+    }
     final seen = <String>{};
     final apps = <SwitcherApp>[];
     for (final row in rows) {
-      if (row is! Json || row.length != 6) continue;
+      if (row is! Json || row.length != 6) {
+        continue;
+      }
       final id = row['id'];
       final brand = _brands[id];
       final web = switcherOrigin(row['web_url']);
@@ -145,10 +157,14 @@ class SwitcherController extends ChangeNotifier {
   }
 
   Future<void> refresh({bool resumed = false}) async {
-    if (_scope == null) return;
+    if (_scope == null) {
+      return;
+    }
     final now = DateTime.now();
     final last = _lastRead;
-    if (resumed && last != null && now.difference(last) < const Duration(minutes: 1)) return;
+    if (resumed && last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
     _lastRead = now;
     final request = ++_sequence;
     try {
@@ -156,18 +172,32 @@ class SwitcherController extends ChangeNotifier {
       try {
         response = await read('/entitlements');
       } on WorkerFailure catch (e) {
-        if (e.status != 404 && e.status != 405) rethrow;
+        if (e.status != 404 && e.status != 405) {
+          rethrow;
+        }
         response = {};
       }
-      if (request != _sequence) return;
-      if (!response.containsKey('switcher')) response = await read('/app-switcher');
-      if (request != _sequence) return;
+      if (request != _sequence) {
+        return;
+      }
+      if (!response.containsKey('switcher')) {
+        response = await read('/app-switcher');
+      }
+      if (request != _sequence) {
+        return;
+      }
       final next = SwitcherPayload.parse(response);
-      if (next != null && next.revision < (_payload?.revision ?? -1)) return;
+      if (next != null && next.revision < (_payload?.revision ?? -1)) {
+        return;
+      }
       _payload = next;
-      if (next != null) _suspended = false;
+      if (next != null) {
+        _suspended = false;
+      }
     } on WorkerFailure catch (e) {
-      if (request != _sequence || e.status >= 500) return;
+      if (request != _sequence || e.status >= 500) {
+        return;
+      }
       if (e.status == 402) {
         clear(suspended: true);
         return;
@@ -178,7 +208,9 @@ class SwitcherController extends ChangeNotifier {
     } on TimeoutException {
       return;
     } catch (_) {
-      if (request != _sequence) return;
+      if (request != _sequence) {
+        return;
+      }
       _payload = null;
     }
     notifyListeners();
