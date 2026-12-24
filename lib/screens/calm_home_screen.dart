@@ -14,6 +14,7 @@ import '../services/core_sso.dart';
 import '../services/guards.dart';
 import '../services/session_manager.dart';
 import '../services/trust_client.dart';
+import 'app_switcher_bar.dart';
 import 'help_assistant_screen.dart';
 import 'standards_screen.dart';
 import 'trust_screen.dart';
@@ -26,7 +27,7 @@ class CalmHomeScreen extends StatefulWidget {
   State<CalmHomeScreen> createState() => _CalmHomeScreenState();
 }
 
-class _CalmHomeScreenState extends State<CalmHomeScreen> {
+class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObserver {
   final input = TextEditingController();
   Json? home;
   TrustClient? trust;
@@ -220,6 +221,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    client.switcher.addListener(switcherChanged);
     links = widget.callbacks?.links.listen(finishCore);
     subscription = client.changes().listen((_) => refresh());
     timer = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
@@ -244,6 +247,20 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     refresh();
   }
 
+  void switcherChanged() {
+    if (client.switcher.suspended && home != null) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !sessions.carPlayConnected) {
+      unawaited(client.switcher.refresh(resumed: true));
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -258,6 +275,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     links?.cancel();
     input.dispose();
     trust?.invalidate();
+    WidgetsBinding.instance.removeObserver(this);
+    client.switcher.removeListener(switcherChanged);
     client.close();
     super.dispose();
   }
@@ -267,6 +286,9 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     Json? result;
     try {
       result = await client.call('/home');
+    } on SessionUnavailable {
+      if (!mounted || id != sequence) return;
+      client.switcher.clear(suspended: client.switcher.suspended);
     } on Exception {
       result = null;
     }
@@ -286,6 +308,13 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     if (result == null) {
       findCore();
     } else {
+      if (!sessions.carPlayConnected) {
+        final entitlements = result['entitlements'];
+        final revision = result['entitlements_revision'] ?? result['entitlement_revision'] ??
+            (entitlements is Json ? entitlements['revision'] : null);
+        client.switcher.bind(jsonEncode([result['tenant_id'], result['user_sub'], result['me'], result['modules']]),
+            revision: revision is int ? revision : null);
+      }
       TrustClient? next;
       try {
         next = await TrustClient.discover(client);
@@ -442,9 +471,20 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
       if (sessions.core != null)
         IconButton(icon: const Icon(Icons.logout), tooltip: t.coreSignOut, onPressed: signOut),
     ];
+    AppBar bar(List<Widget> actions) => sessions.carPlayConnected
+        ? AppBar(title: const Text('Command Center Mobile'), actions: actions)
+        : switcherBar(context, client.switcher, actions, enabled: h != null);
+    if (client.switcher.suspended) {
+      return Scaffold(appBar: bar(account), body: Center(child: Padding(
+        padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(t.licenseSuspended),
+          TextButton(onPressed: refresh, child: Text(t.retry)),
+        ]),
+      )));
+    }
     if (h == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Command Center Mobile'), actions: [help, ...account]),
+        appBar: bar([help, ...account]),
         body: Center(child: failed ? signedOut() : const CircularProgressIndicator()),
       );
     }
@@ -453,7 +493,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> {
     final bots = rows(h['bots']).where((b) => guard.allows(Permission.botsRead, b));
     final activated = strings(h['activated']);
     return Scaffold(
-      appBar: AppBar(title: const Text('Command Center Mobile'), actions: [
+      appBar: bar([
         if (modules.chief) IconButton(icon: const Icon(Icons.history), tooltip: t.history, onPressed: () =>
           showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
             for (final turn in rows(h['history'])) ListTile(title: Text(turn['prompt']), subtitle: Text(turn['text']),

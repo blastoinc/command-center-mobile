@@ -9,5 +9,6 @@
   "placeholderParity":true,
   "sso":{"sharedPrefix":"core_","localizedErrors":true,"serverMessagesDisplayed":false},
   "trust_guardrails":{"localizedErrors":true,"localizedDates":true,"localizedNumbers":true,"preserveWireKeys":true},
+  "app_switcher":{"sharedPrefix":"switcher_","arbPrefix":"switcher","literalAppNames":true},
   "catalogs":["locales","lib/l10n"]
 }

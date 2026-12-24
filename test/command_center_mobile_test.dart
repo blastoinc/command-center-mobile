@@ -22,6 +22,10 @@ class FakeClient extends ControlPlaneClient {
 
   @override
   Future<Json> call(String path, {Json? body, String? surface}) async {
+    if (path == '/entitlements') {
+      return {'api_version': '1', 'switcher': {'current_app': 'command-center',
+        'revision': 0, 'entitled_apps': <Json>[]}};
+    }
     paths.add(path);
     bodies.add(body);
     if (surface == 'carplay') return {'parked': true};

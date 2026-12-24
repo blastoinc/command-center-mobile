@@ -103,6 +103,7 @@ class _Stack extends HttpOverrides {
   String login = '$issuer/authorize?client_id=command-center';
   String? tokenError;
   int homeStatus = 200;
+  int entitlementStatus = 404;
   int logoutStatus = 302;
   int issued = 0;
   bool offline = false;
@@ -129,6 +130,19 @@ class _Stack extends HttpOverrides {
               'warnings': <int>[],
             })
           : json({}, homeStatus == 200 ? 401 : homeStatus),
+      'https://worker.example/api/entitlements' => json(
+          entitlementStatus == 402 ? {'code': 'LICENSE_SUSPENDED'} : {
+            'api_version': '1',
+            'switcher': {
+              'current_app': 'command-center',
+              'revision': 1,
+              'entitled_apps': [
+                for (final (id, name) in [('command-center', 'Command Center'), ('vibe', 'Blasto Vibe')])
+                  {'id': id, 'name': name, 'icon_key': id, 'web_url': 'https://$id.customer.example',
+                    'uri_scheme': 'blasto-$id://', 'sso_handoff': true},
+              ],
+            },
+          }, entitlementStatus),
       'https://worker.example/api/capabilities' => json({
           'capabilities': {
             'trust_guardrails': {'api_version': 'v1', 'base': '/api/trust', 'approvals': true, 'risk_tiers': true},
@@ -571,6 +585,46 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('mobile entitlements are authenticated and suspension revokes an open sheet', (tester) async {
+    stack.vault['session'] = 'phone';
+    stack.entitlementStatus = 200;
+    final client = _QuietClient();
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(client, callbacks, 'en'));
+    await tester.pumpAndSettle();
+    final request = stack.to('$worker/api/entitlements').single;
+    expect(request.method, 'GET');
+    expect(request.followRedirects, isFalse);
+    expect(request.bearer, 'Bearer phone');
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+    expect(find.text('Blasto Vibe'), findsOneWidget);
+    stack.entitlementStatus = 402;
+    await client.switcher.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Blasto Vibe'), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(find.textContaining('License suspended'), findsOneWidget);
+    expect(stack.to('$worker/api/app-switcher'), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('CarPlay skips mobile entitlements and the visual trigger', (tester) async {
+    stack.driving = true;
+    stack.vault['carplaySession'] = jsonEncode({'surface': 'carplay', 'token': 'car'});
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('All clear'), findsOneWidget);
+    expect(stack.to('$worker/api/entitlements'), isEmpty);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(find.text('Command Center'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('signs in through the browser and out of every app', (tester) async {
     final client = _QuietClient();
     final callbacks = CoreCallbacks();
@@ -585,7 +639,9 @@ void main() {
     await open(tester, Uri.parse('$coreRedirectUri?code=a&state=other'));
     expect(stack.to('$issuer/token'), isEmpty);
     expect(find.text('Unable to sign in with Blasto Core. Please try again.'), findsOneWidget);
+    stack.entitlementStatus = 200;
     await open(tester, Uri.parse('$coreRedirectUri?code=a&state=$state'));
+    expect(client.switcher.apps, hasLength(2));
     expect(find.text('All clear'), findsOneWidget);
     expect(stack.vault.keys, ['coreSession']);
 
@@ -594,6 +650,7 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(stack.to('$issuer/logout'), hasLength(1));
+    expect(client.switcher.apps, isEmpty);
     expect(stack.opened, hasLength(1));
     expect(stack.vault, isEmpty);
     expect(find.text('All clear'), findsNothing);

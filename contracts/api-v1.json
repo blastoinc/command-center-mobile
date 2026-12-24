@@ -16,6 +16,15 @@
     "format": "data: {\"refresh\":true}\n\n",
     "handling": "Refetch the scoped home view on each data line. Reconnect after one second when the stream ends."
   },
+  "app_switcher": {
+    "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
+    "api_version": "1", "current_app": "command-center", "carplay_visible": false,
+    "source": "Authenticated mobile GET /api/entitlements with optional switcher, fallback GET /api/app-switcher",
+    "cache": "Memory per Worker, session and home principal. Clear on logout, surface change or HTTP 402.",
+    "refresh": "Authenticated boot, sync data, revision increase and throttled foreground resume",
+    "ui": "Static mark for zero or one app, otherwise a localized modal sheet in server order with bundled repo-icons",
+    "handoff": "Probe registered schemes for open without parameters, then use a validated in-app browser origin. HTTP loopback requires BLASTO_LOCAL_MODE."
+  },
   "sso": {
     "repository": "blastoinc/core",
     "optional": true,
@@ -31,7 +40,7 @@
     "redirectUri": "blasto-command-center://auth/callback"
   },
   "routes": [
-    "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements",
+    "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements","GET /api/app-switcher",
     "POST /api/entitlements/sync","POST /api/entitlements/dismiss","GET /api/bots",
     "POST /api/bots/telemetry","POST /api/bots/:botId/action","GET /api/standards",
     "POST /api/standards","PATCH /api/standards/:id","POST /api/standards/:id/publish",

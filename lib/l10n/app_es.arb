@@ -217,5 +217,18 @@
   "coreEnded": "Su sesión de Blasto Core ha finalizado. Vuelva a iniciar sesión.",
   "coreSignOut": "Cerrar sesión en todas las aplicaciones de Blasto",
   "coreSignOutHelp": "Se cerrará su sesión de Blasto Core en todas las aplicaciones de Blasto y se eliminará la sesión de CarPlay de este teléfono.",
-  "coreSignOutFailed": "Se cerró la sesión en este teléfono. No se pudo confirmar el cierre en las demás aplicaciones de Blasto."
+  "coreSignOutFailed": "Se cerró la sesión en este teléfono. No se pudo confirmar el cierre en las demás aplicaciones de Blasto.",
+  "switcherAriaLabel": "Cambiar de aplicación de Blasto",
+  "switcherMenuLabel": "Sus aplicaciones de Blasto",
+  "switcherSheetTitle": "Cambiar de aplicación",
+  "switcherCurrentBadge": "Aplicación actual",
+  "switcherSearchPlaceholder": "Ir a una aplicación...",
+  "switcherNoResults": "No hay aplicaciones coincidentes",
+  "switcherShortcutHint": "Acceso rápido",
+  "switcherLoading": "Cargando aplicaciones...",
+  "switcherError": "No se pudieron cargar las aplicaciones. Inténtelo de nuevo.",
+  "switcherRetry": "Reintentar",
+  "switcherOpeningWeb": "Abriendo en el navegador...",
+  "switcherClose": "Cerrar selector de aplicaciones",
+  "licenseSuspended": "Licencia suspendida. Comuníquese con su administrador para renovarla."
 }
