@@ -136,8 +136,13 @@ assert.equal(api.sse.format, 'data: {"refresh":true}\n\n');
 assert.deepEqual(api.routes, service.routes);
 assert.equal(new Set(api.routes).size, api.routes.length, 'Duplicate API route');
 for (const route of api.routes) assert.match(route, /^(GET|PATCH|POST) \/api\/[\w:/-]+$/);
-for (const path of ['home', 'health', 'capabilities', 'rbac/me', 'bots', 'standards', 'audit', 'sync/stream', 'attention']) {
-  assert(api.routes.includes('GET /api/' + path), 'Missing GET route for ' + path);
+assert.deepEqual(api.app_switcher, service.app_switcher);
+for (const route of [
+  'GET /api/home', 'GET /api/health', 'GET /api/capabilities', 'GET /api/rbac/me',
+  'GET /api/bots', 'GET /api/standards', 'GET /api/audit', 'GET /api/sync/stream',
+  'GET /api/attention', 'GET /api/entitlements', 'GET /api/app-switcher',
+]) {
+  assert(api.routes.includes(route), 'Missing route ' + route);
 }
 assert(api.routes.includes('POST ' + service.ai.gateway));
 

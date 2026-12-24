@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../models/control.dart';
 import '../models/trust.dart';
+import 'app_switcher.dart';
 import 'core_sso.dart';
 import 'guards.dart';
 import 'session_manager.dart';
@@ -14,6 +16,8 @@ class ControlPlaneClient {
 
   final Uri origin;
   final SessionManager sessions;
+  late final switcher = SwitcherController((path) =>
+      call(path, surface: 'mobile').timeout(const Duration(seconds: 12)));
   HttpClient? _http;
   String language = 'en';
   bool _closed = false;
@@ -22,6 +26,7 @@ class ControlPlaneClient {
   }
 
   void _resetTransport() {
+    switcher.clear();
     // Drop the previous surface's SSE stream and any pending requests.
     _http?.close(force: true);
     _http = null;
@@ -51,10 +56,16 @@ class ControlPlaneClient {
       request.add(utf8.encode(jsonEncode(body)));
     }
     final response = await request.close();
+    if (!_closed && session.generation == sessions.generation &&
+        session.surface == 'mobile' && identical(session.core, sessions.core) &&
+        (response.statusCode == 402 ||
+            (!core && (response.statusCode == 401 || (path == '/home' && response.statusCode == 403))))) {
+      switcher.clear(suspended: switcher.suspended || response.statusCode == 402);
+    }
     if (!core && response.statusCode != 200) {
       await response.drain<void>();
       if (response.statusCode == 401) await sessions.recheck(session);
-      throw HttpException('HTTP ${response.statusCode}');
+      throw WorkerFailure(response.statusCode);
     }
     return response;
   }
@@ -116,7 +127,10 @@ class ControlPlaneClient {
         final response = await _open('/sync/stream', session);
         await for (final line in response.transform(utf8.decoder).transform(const LineSplitter())) {
           sessions.checkCurrent(session.generation);
-          if (line.startsWith('data:')) yield null;
+          if (line.startsWith('data:')) {
+            if (session.surface == 'mobile') unawaited(switcher.refresh());
+            yield null;
+          }
         }
       } on Exception {
         if (!_closed) yield null;
@@ -129,5 +143,6 @@ class ControlPlaneClient {
     _closed = true;
     sessions.removeListener(_resetTransport);
     _resetTransport();
+    switcher.dispose();
   }
 }

@@ -217,5 +217,18 @@
   "coreEnded": "Your Blasto Core session has ended. Please sign in again.",
   "coreSignOut": "Sign out of all Blasto apps",
   "coreSignOutHelp": "This ends your Blasto Core session in every Blasto app and removes the CarPlay session from this phone.",
-  "coreSignOutFailed": "Signed out on this phone. Unable to confirm sign-out in your other Blasto apps."
+  "coreSignOutFailed": "Signed out on this phone. Unable to confirm sign-out in your other Blasto apps.",
+  "switcherAriaLabel": "Switch Blasto app",
+  "switcherMenuLabel": "Your Blasto apps",
+  "switcherSheetTitle": "Switch app",
+  "switcherCurrentBadge": "Current app",
+  "switcherSearchPlaceholder": "Jump to an app...",
+  "switcherNoResults": "No matching apps",
+  "switcherShortcutHint": "Quick jump",
+  "switcherLoading": "Loading apps...",
+  "switcherError": "Unable to load apps. Please try again.",
+  "switcherRetry": "Retry",
+  "switcherOpeningWeb": "Opening in browser...",
+  "switcherClose": "Close app switcher",
+  "licenseSuspended": "License suspended. Contact your administrator to renew."
 }

@@ -7,6 +7,12 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>$(FLUTTER_BUILD_NUMBER)</string>
 <key>CFBundleShortVersionString</key><string>$(FLUTTER_BUILD_NAME)</string>
+<key>LSApplicationQueriesSchemes</key><array>
+<string>blasto-command-center</string>
+<string>blasto-vibe</string>
+<string>blasto-pulse</string>
+<string>blasto-bots</string>
+</array>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleTypeRole</key><string>Editor</string>
 <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER).auth</string>

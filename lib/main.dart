@@ -15,6 +15,7 @@ void main() {
   runApp(MaterialApp(
     title: 'Command Center Mobile',
     theme: ThemeData(colorSchemeSeed: const Color(0xff086459)),
+    darkTheme: ThemeData(brightness: Brightness.dark, colorSchemeSeed: const Color(0xff086459)),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: CalmHomeScreen(client, callbacks: callbacks),
