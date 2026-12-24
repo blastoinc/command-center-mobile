@@ -2,6 +2,7 @@
   "schema":"blasto.i18n.v5",
   "version":5,
   "repository":"blastoinc/command-center-mobile",
+  "purpose":"Keep Command Center Mobile in English and formal Spanish with matching keys and placeholders in locales and Flutter catalogs.",
   "locales":["en-US","es-ES"],
   "defaultLocale":"en-US",
   "register":{"es-ES":"usted"},

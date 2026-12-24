@@ -1,0 +1,123 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-api",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "HTTPS client for the Command Center Worker v1 API. Shared by the phone and CarPlay. Sends the bound session, language and surface headers, refuses redirects, and refreshes home from SSE plus a 30 second timer.",
+  "runtime": [
+    "Flutter Dart client in lib/services/control_plane_client.dart",
+    "COMMAND_CENTER_URL HTTPS origin from a Dart define"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "The client keeps Worker routes on the existing /api prefix and reports contract version v1.",
+      "Older deployments without Core sign-in or Trust & Guardrails keep the existing home screen.",
+      "Unknown capability fields are ignored. Missing trust flags disable those features."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "https-only",
+      "rule": "The Worker origin must use HTTPS. The client never follows redirects.",
+      "severity": "must"
+    },
+    {
+      "id": "bound-session-headers",
+      "rule": "Every Worker request sends Authorization Bearer with the active bound session, X-Surface as mobile or carplay, and Accept-Language as en or es. X-Surface is not authoritative.",
+      "severity": "must"
+    },
+    {
+      "id": "astra-pin",
+      "rule": "Before POST /api/chief-of-staff/turn the client checks GET /api/capabilities and requires model_id astra-6.3-ultra. There is no fallback model.",
+      "severity": "must"
+    },
+    {
+      "id": "sse-refresh",
+      "rule": "GET /api/sync/stream yields a refresh on each data line. The client reconnects after one second and also refreshes every 30 seconds. A surface change drops the previous stream.",
+      "severity": "must"
+    },
+    {
+      "id": "worker-non-200",
+      "rule": "A Worker response other than HTTP 200 fails the call. HTTP 401 asks the session manager to recheck a Core sign-in. Writes are not retried automatically.",
+      "severity": "must"
+    },
+    {
+      "id": "core-token-worker-only",
+      "rule": "A Core access token is sent only to the Worker that offered the sign-in. Refresh and ID tokens stay with Core.",
+      "severity": "must"
+    },
+    {
+      "id": "trust-envelope",
+      "rule": "Trust requests use the same bound session, add X-Blasto-Surface, require api_version v1 and ok true, and keep lease tokens out of logs.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.api.v1",
+      "api_version": "v1",
+      "required_capabilities": ["calm-home", "attention", "sse"],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/health"},
+        {"method": "GET", "path": "/api/capabilities"},
+        {"method": "GET", "path": "/api/home"},
+        {"method": "GET", "path": "/api/entitlements"},
+        {"method": "POST", "path": "/api/entitlements/sync"},
+        {"method": "POST", "path": "/api/entitlements/dismiss"},
+        {"method": "GET", "path": "/api/bots"},
+        {"method": "POST", "path": "/api/bots/telemetry"},
+        {"method": "POST", "path": "/api/bots/:botId/action"},
+        {"method": "GET", "path": "/api/standards"},
+        {"method": "POST", "path": "/api/standards"},
+        {"method": "PATCH", "path": "/api/standards/:id"},
+        {"method": "POST", "path": "/api/standards/:id/publish"},
+        {"method": "POST", "path": "/api/standards/:id/rollback"},
+        {"method": "POST", "path": "/api/standards/:id/toggle"},
+        {"method": "POST", "path": "/api/standards/:id/archive"},
+        {"method": "POST", "path": "/api/standards/:id/evaluate"},
+        {"method": "POST", "path": "/api/standards/:id/exceptions"},
+        {"method": "POST", "path": "/api/standards/:id/remediate"},
+        {"method": "GET", "path": "/api/attention"},
+        {"method": "POST", "path": "/api/attention/:id/resolve"},
+        {"method": "POST", "path": "/api/chief-of-staff/turn"},
+        {"method": "GET", "path": "/api/sync/stream"},
+        {"method": "POST", "path": "/api/handoff/desk"},
+        {"method": "POST", "path": "/api/handoff/dismiss"},
+        {"method": "GET", "path": "/api/audit"},
+        {"method": "GET", "path": "/api/rbac/me"},
+        {"method": "POST", "path": "/api/confirm"},
+        {"method": "POST", "path": "/api/undo"}
+      ],
+      "fallback_behavior": "A missing or refused Worker session leaves the signed-out screen. The client does not invent workspace data."
+    }
+  ],
+  "architecture": {
+    "boundaries": [
+      "The Worker owns authorization, entitlements and action classification.",
+      "contracts/api-v1.json is the Worker route list. This client uses that subset and keeps the /api paths.",
+      "Trust & Guardrails traffic uses /api/trust on the same HTTPS origin and is specified in spec/trust-guardrails.blastospec."
+    ],
+    "auth": {
+      "mechanisms": ["Bearer session bound to mobile or carplay", "Optional Core access token accepted by the Worker"],
+      "rbac_scopes": [],
+      "mfa_methods": [],
+      "invariants": [
+        "The server binds each session to exactly one surface.",
+        "Unbound sessions are rejected with HTTP 403."
+      ]
+    },
+    "client_parity": {
+      "counterpart_repo": "blastoinc/command-center",
+      "rules": [
+        "Command Center, Command Center Mobile and Command Center Web share the Worker API.",
+        "Keep spec/service.blastospec routes aligned with contracts/api-v1.json."
+      ]
+    }
+  }
+}

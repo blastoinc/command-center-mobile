@@ -1,0 +1,51 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-help",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Offline Help Assistant for Command Center Mobile. Bundles the English and Spanish guides and shows the guide for the active language.",
+  "runtime": [
+    "Flutter HelpAssistantScreen in lib/screens/help_assistant_screen.dart",
+    "Bundled assets docs/en.md and docs/es.md"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Help works without the Worker.",
+      "Update both language guides together when phone or CarPlay controls change."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "offline-guides",
+      "rule": "Load docs/{language}.md from the app bundle. English and Spanish guides must both exist and contain help content.",
+      "severity": "must"
+    },
+    {
+      "id": "language-follows-ui",
+      "rule": "Choose the guide from the active Flutter language code. Do not call a model or the Worker.",
+      "severity": "must"
+    },
+    {
+      "id": "headings",
+      "rule": "Render markdown headings that start with ## as section titles and the following text as body copy.",
+      "severity": "must"
+    },
+    {
+      "id": "load-failure",
+      "rule": "If the guide cannot be loaded, show the localized invalid message.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "lib/screens/help_assistant_screen.dart is the Help Assistant screen.",
+      "The question-mark control on the home screen opens this screen."
+    ]
+  }
+}

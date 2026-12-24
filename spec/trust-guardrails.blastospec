@@ -1,0 +1,129 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-trust",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Optional Core v1 Trust and Guardrails consumer. Discovers nested capabilities, keeps the feature map separate from Worker routes, and limits CarPlay to emergency pause and spoken approval of pending message.send.",
+  "runtime": [
+    "Flutter TrustClient in lib/services/trust_client.dart",
+    "TrustScreen on mobile in lib/screens/trust_screen.dart",
+    "Wire models in lib/models/trust.dart"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Trust is available only when capabilities.trust_guardrails has api_version v1 and base /api/trust.",
+      "Each feature flag is independent. A missing flag hides that feature.",
+      "Older deployments without the nested block keep the existing home screen."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "discover-nested-v1",
+      "rule": "Discover GET /api/capabilities. Require nested version v1 and base /api/trust. Check each flag. Treat a non-boolean flag as off.",
+      "severity": "must"
+    },
+    {
+      "id": "core-owns-enforcement",
+      "rule": "Core owns fleet:manage, MFA, owner checks, identity, risk floors, redaction and enforcement. The client never selects a principal.",
+      "severity": "must"
+    },
+    {
+      "id": "bound-session",
+      "rule": "Use the provisioned HTTPS origin and the bound surface session. Discard Trust state on sign-in, sign-out, surface change, capability loss or a stale generation.",
+      "severity": "must"
+    },
+    {
+      "id": "no-auto-retry-writes",
+      "rule": "Never retry Trust writes automatically. Never log lease tokens. Hold connector leases in memory until the workspace or session changes.",
+      "severity": "must"
+    },
+    {
+      "id": "carplay-limits",
+      "rule": "On CarPlay allow emergency pause for user, bot, store and org, and spoken approval of a pending high-risk message.send. Resume, undo, caps, audit, leases, dry-run and breaker reset stay on mobile.",
+      "severity": "must"
+    },
+    {
+      "id": "dry-run-no-execution",
+      "rule": "Simulation sends only POST /api/trust/dry-run. It must not execute the action. Show only Core redacted previews.",
+      "severity": "must"
+    },
+    {
+      "id": "undo-reversible-only",
+      "rule": "Offer undo only for write_reversible audit events that include a server undo hook.",
+      "severity": "must"
+    },
+    {
+      "id": "lease-ttl",
+      "rule": "Issue a lease only with bot_id, task_id, at least one scope matching name:name, and ttl_seconds from 1 to 900. Verify only a grant still held in memory.",
+      "severity": "must"
+    },
+    {
+      "id": "localized-trust",
+      "rule": "Show localized Trust errors, dates and numbers. Preserve Core wire keys.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.api.v1",
+      "api_version": "v1",
+      "required_capabilities": ["trust_guardrails"],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/capabilities"}
+      ],
+      "fallback_behavior": "If discovery fails or the nested block is missing, hide Trust and Guardrails and keep the Worker home screen."
+    },
+    {
+      "service": "core",
+      "interface": "core.trust.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "risk_tiers",
+        "approvals",
+        "hard_caps",
+        "audit",
+        "undo",
+        "scoped_leases",
+        "secret_redaction",
+        "kill_switch",
+        "dry_run",
+        "circuit_breakers"
+      ],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/trust/approvals"},
+        {"method": "POST", "path": "/api/trust/approvals/:id/approve"},
+        {"method": "POST", "path": "/api/trust/approvals/:id/deny"},
+        {"method": "GET", "path": "/api/trust/caps"},
+        {"method": "PUT", "path": "/api/trust/caps"},
+        {"method": "GET", "path": "/api/trust/usage"},
+        {"method": "GET", "path": "/api/trust/audit"},
+        {"method": "GET", "path": "/api/trust/audit/export"},
+        {"method": "POST", "path": "/api/trust/audit/:id/undo"},
+        {"method": "POST", "path": "/api/trust/leases"},
+        {"method": "POST", "path": "/api/trust/leases/verify"},
+        {"method": "POST", "path": "/api/trust/leases/:id/revoke"},
+        {"method": "POST", "path": "/api/trust/redact"},
+        {"method": "GET", "path": "/api/trust/kill-switch"},
+        {"method": "POST", "path": "/api/trust/kill-switch/pause"},
+        {"method": "POST", "path": "/api/trust/kill-switch/resume"},
+        {"method": "POST", "path": "/api/trust/dry-run"},
+        {"method": "GET", "path": "/api/trust/breakers"},
+        {"method": "POST", "path": "/api/trust/breakers/:id/reset"}
+      ],
+      "fallback_behavior": "A disabled flag hides that feature. A negative decision or stale session fails closed and clears scoped state."
+    }
+  ],
+  "architecture": {
+    "boundaries": [
+      "Deployments must route /api/trust to Core.",
+      "Align this consumer with blastoinc/core spec/trust-guardrails.blasto.blastospec.",
+      "The suggested standards.remediate dry-run describes the Worker attention operation. Core assigns its risk, including the high-risk floor for unknown names."
+    ]
+  }
+}

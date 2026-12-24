@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "operation": "command-center-mobile.trust.lease-ttl.v1",
+  "revision": 1,
+  "purpose": "Accept a Trust lease duration only when ttl_seconds is a whole number from 1 to 900.",
+  "inputs": {
+    "ttl_seconds": { "min": 0, "max": 1000, "unit": "seconds" }
+  },
+  "output": { "min": 0, "max": 1, "unit": "accepted" },
+  "examples": [
+    { "id": "zero", "rule": "A duration of 0 seconds is rejected.", "inputs": { "ttl_seconds": 0 }, "expected": 0 },
+    { "id": "minimum", "rule": "A duration of 1 second is accepted.", "inputs": { "ttl_seconds": 1 }, "expected": 1 },
+    { "id": "default-ui", "rule": "The Trust screen default of 300 seconds is accepted.", "inputs": { "ttl_seconds": 300 }, "expected": 1 },
+    { "id": "maximum", "rule": "A duration of 900 seconds is accepted.", "inputs": { "ttl_seconds": 900 }, "expected": 1 },
+    { "id": "too-long", "rule": "A duration of 901 seconds is rejected.", "inputs": { "ttl_seconds": 901 }, "expected": 0 }
+  ]
+}

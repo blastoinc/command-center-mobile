@@ -3,6 +3,19 @@
   "version": 5,
   "id": "command-center-mobile",
   "repository": "blastoinc/command-center-mobile",
+  "purpose": "Command Center Mobile is the Flutter client for iOS, Android and Apple CarPlay. It shows the workspace, urgent items, approvals, standards and Chief of Staff, and it consumes the Command Center Worker plus optional Blasto Core sign-in and Trust & Guardrails.",
+  "modules": [
+    "spec/control-plane.blastospec",
+    "spec/sessions.blastospec",
+    "spec/core-sso.blastospec",
+    "spec/trust-guardrails.blastospec",
+    "spec/carplay.blastospec",
+    "spec/calm-home.blastospec",
+    "spec/standards.blastospec",
+    "spec/help-assistant.blastospec",
+    "spec/rbac.blastospec",
+    "spec/native.blastospec"
+  ],
   "name": "Command Center Mobile",
   "appId": "dev.blasto.command.center",
   "surfaces": {
@@ -92,6 +105,21 @@
     {
       "id": "compiled-only-distribution",
       "rule": "Customer builds are Flutter release builds (flutter build with --release). Ship only compiled output: no source checkout, raw source, source maps, tests or specs. A release must not ship if its artifact includes source files or source maps. Keep installation easy.",
+      "severity": "must"
+    },
+    {
+      "id": "worker-owns-authorization",
+      "rule": "Keep authorization and action classification in the Worker. Never take tenant, role, consent or model selection from a model response. Preserve the astra-6.3-ultra pin and keep deterministic operations independent of Astra.",
+      "severity": "must"
+    },
+    {
+      "id": "surface-bound-sessions",
+      "rule": "Use separate mobile and carplay sessions. While CarPlay is connected, fail closed without a carplay-bound session. The Worker ignores X-Surface and rejects unbound sessions with HTTP 403.",
+      "severity": "must"
+    },
+    {
+      "id": "core-token-mobile-only",
+      "rule": "Core sign-in is optional. Request the mobile surface. Never use the Core token for CarPlay. Save a sign-in only after the Worker accepts its token, then replace both provisioned sessions and never fall back to them.",
       "severity": "must"
     }
   ],

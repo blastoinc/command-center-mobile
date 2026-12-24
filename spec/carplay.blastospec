@@ -1,0 +1,93 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-carplay",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Apple CarPlay scene for briefing, questions and urgent items. Reads need no confirmation. Operational writes need spoken confirmation. High-impact actions park for review off CarPlay.",
+  "runtime": [
+    "iOS CarScene in ios/Runner/CommandCenter.swift",
+    "CarPlayVoiceController and CarPlayTemplateController in Flutter"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "CarPlay uses the same Worker client as the phone with the carplay-bound session.",
+      "Android reports CarPlay as disconnected. The CarPlay scene is iOS only."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "carplay-session-required",
+      "rule": "While connected, every request including sync, confirmation and undo uses the CarPlay session. Fail closed if that session is missing. Clear the urgent queue and refuse voice actions.",
+      "severity": "must"
+    },
+    {
+      "id": "spoken-operational",
+      "rule": "Operational writes require a spoken confirmation whose challenge tier is operational and spoken true. Accept confirm, yes or si in the active language. Unexpected high-impact challenges are rejected.",
+      "severity": "must"
+    },
+    {
+      "id": "park-high-impact",
+      "rule": "The Worker parks high-impact actions for review outside CarPlay. The client speaks the parked message and does not confirm those actions on CarPlay.",
+      "severity": "must"
+    },
+    {
+      "id": "generation-bound-voice",
+      "rule": "A delayed spoken answer must not authorize work in another session. Check the generation before speak, listen and POST.",
+      "severity": "must"
+    },
+    {
+      "id": "templates",
+      "rule": "The CarPlay menu offers Brief Me, Talk and Urgent Queue, at most three urgent items, optional Pause All targets, and Review message when spoken approvals are available.",
+      "severity": "must"
+    },
+    {
+      "id": "trust-revision",
+      "rule": "trustPause and trustReview require the current Trust revision and a carplay-bound Trust client. Stale revisions fail closed.",
+      "severity": "must"
+    },
+    {
+      "id": "disconnect-restores-phone",
+      "rule": "Disconnecting CarPlay restores the phone session and refreshes the workspace.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.api.v1",
+      "api_version": "v1",
+      "required_capabilities": ["carplay", "attention"],
+      "required_endpoints": [
+        {"method": "POST", "path": "/api/chief-of-staff/turn"},
+        {"method": "POST", "path": "/api/confirm"},
+        {"method": "POST", "path": "/api/handoff/desk"},
+        {"method": "GET", "path": "/api/home"},
+        {"method": "GET", "path": "/api/sync/stream"}
+      ],
+      "fallback_behavior": "Without a carplay-bound session, speak that CarPlay is unavailable and return an empty urgent queue."
+    },
+    {
+      "service": "core",
+      "interface": "core.trust.v1",
+      "api_version": "v1",
+      "required_capabilities": ["kill_switch", "approvals"],
+      "required_endpoints": [
+        {"method": "POST", "path": "/api/trust/kill-switch/pause"},
+        {"method": "GET", "path": "/api/trust/approvals"},
+        {"method": "POST", "path": "/api/trust/approvals/:id/approve"}
+      ],
+      "fallback_behavior": "If Trust is unavailable, omit pause and review rows. Other CarPlay reads still work."
+    }
+  ],
+  "architecture": {
+    "boundaries": [
+      "Native templates call Flutter through the shared method channel.",
+      "Device releases need signing, session provisioning and Apple approval for the CarPlay entitlement."
+    ]
+  }
+}

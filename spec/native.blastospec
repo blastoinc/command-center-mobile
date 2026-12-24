@@ -1,0 +1,71 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-native",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "iOS and Android host for Command Center Mobile. Stores sessions, opens HTTPS sign-in pages, speaks and listens, posts urgent notifications, and reports CarPlay connection on iOS.",
+  "runtime": [
+    "iOS AppDelegate, SessionVault and CommandCenter in ios/Runner",
+    "Android MainActivity in android/app/src/main/kotlin/dev/blasto/command/center/MainActivity.kt"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "The method channel name is dev.blasto.command.center/native on both platforms.",
+      "Android always reports isCarplayConnected as false."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "session-channels",
+      "rule": "session returns the mobile credential. carplaySession returns the CarPlay record. coreSession returns the Core record. Missing entries return null.",
+      "severity": "must"
+    },
+    {
+      "id": "adopt-and-clear",
+      "rule": "adoptCoreSession saves the Core record and removes both provisioned sessions. clearSessions removes core, mobile and carplay. saveCoreSession updates only the Core record.",
+      "severity": "must"
+    },
+    {
+      "id": "https-browser",
+      "rule": "openUrl opens only HTTPS URLs in the system browser.",
+      "severity": "must"
+    },
+    {
+      "id": "speech",
+      "rule": "speak and listen run one utterance or recognition at a time. Microphone and speech recognition usage descriptions exist in English and Spanish on iOS.",
+      "severity": "must"
+    },
+    {
+      "id": "notifications",
+      "rule": "attention posts a local notification for each new urgent item and cancels notifications for items that left the queue. Opening a notification asks Flutter to inspect that id.",
+      "severity": "must"
+    },
+    {
+      "id": "carplay-events",
+      "rule": "The iOS CarPlay scene invokes carplayConnected and carplayDisconnected. Templates refresh from Flutter.",
+      "severity": "must"
+    },
+    {
+      "id": "keychain-lock",
+      "rule": "A locked iOS Keychain throws. It is never treated as a missing session.",
+      "severity": "must"
+    },
+    {
+      "id": "product-name",
+      "rule": "The iOS display name, Android application label and Flutter title are Command Center Mobile.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "Native code does not call the Worker. Flutter owns HTTPS.",
+      "Keep credentials in Keychain or private preferences, never in logs."
+    ]
+  }
+}

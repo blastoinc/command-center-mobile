@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "operation": "command-center-mobile.standards.evaluate.v1",
+  "revision": 1,
+  "purpose": "Classify a standard snapshot as stale, compliant, soft drift or hard drift without calling Astra.",
+  "inputs": {
+    "scenario": { "min": 1, "max": 5, "unit": "case_id" }
+  },
+  "output": { "min": 0, "max": 3, "unit": "drift_code" },
+  "examples": [
+    { "id": "missing-snapshot", "rule": "A missing snapshot is stale. Drift code 0.", "inputs": { "scenario": 1 }, "expected": 0 },
+    { "id": "matching-enforce", "rule": "A matching payload is compliant even in enforce mode. Drift code 1.", "inputs": { "scenario": 2 }, "expected": 1 },
+    { "id": "mismatch-advisory", "rule": "A mismatch in advisory or warn mode is soft drift. Drift code 2.", "inputs": { "scenario": 3 }, "expected": 2 },
+    { "id": "mismatch-enforce", "rule": "A mismatch in enforce mode is hard drift. Drift code 3.", "inputs": { "scenario": 4 }, "expected": 3 },
+    { "id": "unknown-operator", "rule": "An unknown condition operator fails the match and follows the enforcement mode.", "inputs": { "scenario": 5 }, "expected": 2 }
+  ]
+}

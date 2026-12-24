@@ -58,6 +58,6 @@ Run the dependency-free validator from the repository root with Node 22.
 node scripts/validate-repo.mjs
 ```
 
-It checks the [BlastoSpec v5 service](spec/service.blastospec), [localization rules](spec/i18n.blastospec), API contract, app names, model pin and English/Spanish parity. Keep shared messages in [locales](locales) and Flutter ARBs in [lib/l10n](lib/l10n). Use formal Spanish (usted) and preserve placeholders in each pair.
+It checks the [BlastoSpec v5 service](spec/service.blastospec), [localization rules](spec/i18n.blastospec), API contract, app names, model pin and English/Spanish parity. Module specs under [spec](spec) cover the Worker client, sessions, Core sign-in, Trust & Guardrails, CarPlay, home, standards, Help Assistant, visibility and the native hosts. Keep shared messages in [locales](locales) and Flutter ARBs in [lib/l10n](lib/l10n). Use formal Spanish (usted) and preserve placeholders in each pair.
 
 [GitHub Actions](.github/workflows/ci.yml) runs the validator and handles dependency resolution, localization generation, static analysis and tests with Flutter 3.47.9 stable on pushes and pull requests. Native packaging, device tests and live Worker integration require a release environment.

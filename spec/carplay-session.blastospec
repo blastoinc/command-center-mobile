@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "command-center-mobile.carplay.session.v1",
+  "revision": 1,
+  "purpose": "Decide whether CarPlay may use a session. Missing, unbound or duplicated credentials fail closed.",
+  "inputs": {
+    "scenario": { "min": 1, "max": 6, "unit": "case_id" }
+  },
+  "output": { "min": 0, "max": 1, "unit": "session_ok" },
+  "examples": [
+    { "id": "bound-record", "rule": "A JSON record with surface carplay and a distinct token is accepted.", "inputs": { "scenario": 1 }, "expected": 1 },
+    { "id": "missing-record", "rule": "A missing CarPlay record fails closed.", "inputs": { "scenario": 2 }, "expected": 0 },
+    { "id": "unbound-surface", "rule": "A record whose surface is not carplay fails closed.", "inputs": { "scenario": 3 }, "expected": 0 },
+    { "id": "malformed-json", "rule": "A malformed CarPlay record fails closed without echoing the credential.", "inputs": { "scenario": 4 }, "expected": 0 },
+    { "id": "duplicates-mobile", "rule": "A CarPlay token that equals the phone token fails closed.", "inputs": { "scenario": 5 }, "expected": 0 },
+    { "id": "duplicates-core", "rule": "A CarPlay token that equals the Core access token fails closed.", "inputs": { "scenario": 6 }, "expected": 0 }
+  ]
+}

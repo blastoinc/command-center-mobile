@@ -1,6 +1,6 @@
 # Command Center Mobile engineering
 
-Work from the Flutter package root. Keep the iOS, Android and Apple CarPlay clients independent of other checkouts. Use [contracts/api-v1.json](contracts/api-v1.json) for the Worker API in blastoinc/command-center. Keep [spec/service.blastospec](spec/service.blastospec) and the Dart client aligned with that contract.
+Work from the Flutter package root. Keep the iOS, Android and Apple CarPlay clients independent of other checkouts. Use [contracts/api-v1.json](contracts/api-v1.json) for the Worker API in blastoinc/command-center. Keep [spec/service.blastospec](spec/service.blastospec), the module specs under [spec](spec) and the Dart client aligned with that contract.
 
 - Keep authorization and action classification in the Worker. Never take tenant, role, consent or model selection from a model response. Preserve the `astra-6.3-ultra` pin and keep deterministic operations independent of Astra.
 - Test visibility changes across tenant, store, team, product, audit, conversation and handoff boundaries. Preserve spoken confirmation for operational writes and park high-impact actions on CarPlay.
@@ -11,7 +11,7 @@ Use Node 22 for `node scripts/validate-repo.mjs`. Leave dependency installation,
 
 ## Blasto Core sign-in
 
-Treat Core sign-in as optional and offer it only when the Worker reports `sso_enabled`. Keep the `sso` blocks in [spec/service.json](spec/service.json) and [contracts/api-v1.json](contracts/api-v1.json) aligned. Accept only HTTPS Core endpoints on the issuer's origin, never follow redirects and check state, nonce and the ID token claims.
+Treat Core sign-in as optional and offer it only when the Worker reports `sso_enabled`. Keep the `sso` blocks in [spec/service.blastospec](spec/service.blastospec), [spec/core-sso.blastospec](spec/core-sso.blastospec) and [contracts/api-v1.json](contracts/api-v1.json) aligned. Accept only HTTPS Core endpoints on the issuer's origin, never follow redirects and check state, nonce and the ID token claims.
 
 - Request the `mobile` surface. CarPlay keeps its own provisioned session and fails closed without one.
 - Save a sign-in only after the Worker accepts its token. It then replaces both provisioned sessions. Never fall back to them.

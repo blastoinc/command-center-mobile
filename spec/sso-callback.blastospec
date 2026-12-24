@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "command-center-mobile.sso.callback.v1",
+  "revision": 1,
+  "purpose": "Accept a Core callback only when scheme, host, path, state and freshness match the in-memory sign-in attempt.",
+  "inputs": {
+    "scenario": { "min": 1, "max": 6, "unit": "case_id" }
+  },
+  "output": { "min": 0, "max": 2, "unit": "callback_result" },
+  "examples": [
+    { "id": "valid-code", "rule": "blasto-command-center://auth/callback with matching state and a code is accepted. Result 1.", "inputs": { "scenario": 1 }, "expected": 1 },
+    { "id": "wrong-scheme", "rule": "A callback with another scheme is rejected. Result 0.", "inputs": { "scenario": 2 }, "expected": 0 },
+    { "id": "state-mismatch", "rule": "A callback whose state does not match the attempt is rejected. Result 0.", "inputs": { "scenario": 3 }, "expected": 0 },
+    { "id": "expired-attempt", "rule": "A callback more than 15 minutes after the attempt started is rejected. Result 0.", "inputs": { "scenario": 4 }, "expected": 0 },
+    { "id": "access-denied", "rule": "Core error access_denied is a denial. Result 2.", "inputs": { "scenario": 5 }, "expected": 2 },
+    { "id": "other-error", "rule": "Any other Core error fails the sign-in. Result 0.", "inputs": { "scenario": 6 }, "expected": 0 }
+  ]
+}

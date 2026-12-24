@@ -1,0 +1,102 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-rbac",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Client-side visibility checks for Command Center Mobile. Hide bots, standards, attention and audit rows the principal cannot see. The Worker remains the authority.",
+  "runtime": [
+    "RbacGuard and AstraEnforcementGuard in lib/services/guards.dart",
+    "Principal and Permission in lib/models/control.dart"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Roles are owner, admin, store_manager, team_lead, operator and viewer. Custom roles are allowed.",
+      "Visibility uses tenant_id, store_ids, team_ids and product_scopes from the Worker principal."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "permission-required",
+      "rule": "Deny a resource when the principal lacks the required permission key.",
+      "severity": "must"
+    },
+    {
+      "id": "tenant-boundary",
+      "rule": "Deny a resource whose tenant_id differs from the principal tenant.",
+      "severity": "must"
+    },
+    {
+      "id": "product-scope",
+      "rule": "When product_scopes is set, every product on the resource must be in that list. A missing product fails the check.",
+      "severity": "must"
+    },
+    {
+      "id": "store-team-targets",
+      "rule": "A principal with store or team assignments may see a resource that targets only one assigned dimension. Every listed store or team id must be assigned. Empty nested standard scopes are denied unless the principal has account access.",
+      "severity": "must"
+    },
+    {
+      "id": "account-untargeted",
+      "rule": "Only account access permits a resource with no store or team targets.",
+      "severity": "must"
+    },
+    {
+      "id": "worker-authority",
+      "rule": "These checks only hide UI. Never take tenant, role or consent from a model response. The Worker still authorizes every request.",
+      "severity": "must"
+    },
+    {
+      "id": "astra-guard",
+      "rule": "AstraEnforcementGuard accepts only model_id astra-6.3-ultra.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.api.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/home"},
+        {"method": "GET", "path": "/api/rbac/me"},
+        {"method": "GET", "path": "/api/capabilities"}
+      ],
+      "fallback_behavior": "If the principal cannot be loaded, show no workspace rows."
+    }
+  ],
+  "architecture": {
+    "auth": {
+      "mechanisms": ["Worker principal from GET /api/home or GET /api/rbac/me"],
+      "mfa_methods": [],
+      "rbac_scopes": [
+        "bots:read",
+        "bots:direct",
+        "bots:approve",
+        "bots:pause",
+        "standards:read",
+        "standards:author",
+        "standards:publish",
+        "standards:rollback",
+        "standards:remediate",
+        "standards:exception",
+        "attention:read",
+        "attention:act",
+        "chief_of_staff:tier0",
+        "chief_of_staff:tier1",
+        "chief_of_staff:tier2",
+        "audit:read",
+        "rbac:manage",
+        "entitlements:read"
+      ],
+      "invariants": [
+        "Test visibility across tenant, store, team, product, audit, conversation and handoff boundaries."
+      ]
+    }
+  }
+}

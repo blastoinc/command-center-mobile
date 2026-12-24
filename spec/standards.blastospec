@@ -1,0 +1,74 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-standards",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Show entitled Vibe and Pulse standards on the phone, evaluate deterministic conditions locally, and hand a standard review to Command Center or Command Center Web.",
+  "runtime": [
+    "Flutter StandardsScreen in lib/screens/standards_screen.dart",
+    "Condition and StandardRule in lib/models/control.dart"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Show a product chip only when home modules list that standard product.",
+      "Deterministic evaluation stays independent of Astra."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "products",
+      "rule": "Standards products are vibe and pulse. Evaluation is deterministic and versioned.",
+      "severity": "must"
+    },
+    {
+      "id": "visibility",
+      "rule": "List a standard only when the principal has standards:read and the resource matches tenant, product and scope.",
+      "severity": "must"
+    },
+    {
+      "id": "condition-operators",
+      "rule": "Conditions support eq, neq, gt, gte, lt, lte, in, not_in, contains, regex, exists and range, grouped by all, any and not. Unknown operators fail the match.",
+      "severity": "must"
+    },
+    {
+      "id": "regex-limit",
+      "rule": "A regex match requires a string of at most 1024 characters.",
+      "severity": "must"
+    },
+    {
+      "id": "drift",
+      "rule": "A missing snapshot is stale. A matching payload is compliant. A mismatch is hard drift when enforcement_mode is enforce, otherwise soft drift.",
+      "severity": "must"
+    },
+    {
+      "id": "desk-handoff",
+      "rule": "Continue on Desktop or Web posts /api/handoff/desk with the standard_id. Authoring, publish, rollback, toggle, archive, evaluate, exceptions and remediate stay on the Worker for other surfaces.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.api.v1",
+      "api_version": "v1",
+      "required_capabilities": ["desk-handoff"],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/home"},
+        {"method": "GET", "path": "/api/standards"},
+        {"method": "POST", "path": "/api/handoff/desk"}
+      ],
+      "fallback_behavior": "If home has no standards for a product, omit that chip."
+    }
+  ],
+  "architecture": {
+    "boundaries": [
+      "lib/screens/standards_screen.dart is the standards screen.",
+      "Scope types are global, store, team, region, environment and tenant_group. Severity is info, warn, error or critical. Enforcement is advisory, warn or enforce."
+    ]
+  }
+}

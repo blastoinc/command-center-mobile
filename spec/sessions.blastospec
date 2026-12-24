@@ -1,0 +1,81 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-sessions",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Choose the active mobile or CarPlay session, load Core and provisioned credentials from the native store, and fail closed when CarPlay lacks its own bound session.",
+  "runtime": [
+    "Flutter SessionManager in lib/services/session_manager.dart",
+    "Native method channel dev.blasto.command.center/native"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Hosts without Core sign-in keep provisioned sessions.",
+      "A missing native plugin for Core is treated as no Core session, not as a crash."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "active-surface",
+      "rule": "While CarPlay is connected the active surface is carplay. Otherwise it is mobile. A caller may require a surface and cannot override the active one.",
+      "severity": "must"
+    },
+    {
+      "id": "carplay-fail-closed",
+      "rule": "CarPlay requires a UTF-8 JSON record with surface carplay and a token. Missing, malformed or unbound records fail closed. The client never retries as mobile.",
+      "severity": "must"
+    },
+    {
+      "id": "no-token-relabel",
+      "rule": "Never relabel a phone, legacy or Core token as CarPlay. Reject a CarPlay token that equals the mobile token or the Core access token.",
+      "severity": "must"
+    },
+    {
+      "id": "token-shape",
+      "rule": "A session token must be non-empty printable ASCII. Missing native entries return no session.",
+      "severity": "must"
+    },
+    {
+      "id": "generation",
+      "rule": "Connecting or disconnecting CarPlay, adopting a Core sign-in, or clearing sessions increments the generation and invalidates pending work.",
+      "severity": "must"
+    },
+    {
+      "id": "core-replaces-provisioned",
+      "rule": "Adopting a Core sign-in stores the Core record and removes both provisioned sessions. After that the client never falls back to those provisioned sessions.",
+      "severity": "must"
+    },
+    {
+      "id": "sign-out-clears-all",
+      "rule": "Sign-out ends the Core session when present and clears core, mobile and carplay storage. A Core session ended elsewhere is discarded when Core or the Worker refuses it.",
+      "severity": "must"
+    },
+    {
+      "id": "credentials-out-of-logs",
+      "rule": "Keep credentials out of source, fixtures and logs. Format errors must not echo a credential.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [],
+  "architecture": {
+    "boundaries": [
+      "iOS stores the mobile token in Keychain service dev.blasto.command.center.session, CarPlay in dev.blasto.command.center.session.carplay, and Core in dev.blasto.command.center.session.core.",
+      "Android stores session, session_carplay and session_core in the private workspace preference.",
+      "The mobile Keychain or preference value is the raw token. CarPlay stores surface and token together only after the host verifies carplay issuance."
+    ],
+    "auth": {
+      "mechanisms": ["Provisioned mobile session", "Provisioned CarPlay session", "Optional Core sign-in"],
+      "rbac_scopes": [],
+      "mfa_methods": [],
+      "invariants": [
+        "CarPlay never uses the Core token.",
+        "A Core sign-in belongs to the Worker origin that offered it."
+      ]
+    }
+  }
+}

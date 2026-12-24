@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "operation": "command-center-mobile.rbac.visibility.v1",
+  "revision": 1,
+  "purpose": "Decide whether the phone may show a workspace row after tenant, product, permission and assignment checks.",
+  "inputs": {
+    "scenario": { "min": 1, "max": 8, "unit": "case_id" }
+  },
+  "output": { "min": 0, "max": 1, "unit": "allowed" },
+  "examples": [
+    { "id": "assigned-store", "rule": "A store manager with bots:read may see a same-tenant pulse bot assigned only to store 4.", "inputs": { "scenario": 1 }, "expected": 1 },
+    { "id": "assigned-team", "rule": "The same manager may see a same-tenant pulse bot assigned only to team red.", "inputs": { "scenario": 2 }, "expected": 1 },
+    { "id": "nested-store-ok", "rule": "A nested store scope that lists only assigned store 4 is visible with standards:read.", "inputs": { "scenario": 3 }, "expected": 1 },
+    { "id": "nested-store-extra", "rule": "A nested store scope that also lists unassigned store 7 is hidden.", "inputs": { "scenario": 4 }, "expected": 0 },
+    { "id": "empty-team-scope", "rule": "A nested team scope with no ids is hidden unless the principal has account access.", "inputs": { "scenario": 5 }, "expected": 0 },
+    { "id": "other-tenant", "rule": "A matching store assignment cannot bypass a tenant mismatch.", "inputs": { "scenario": 6 }, "expected": 0 },
+    { "id": "other-product", "rule": "A pulse-scoped principal cannot see a vibe resource even in the same store.", "inputs": { "scenario": 7 }, "expected": 0 },
+    { "id": "untargeted-owner", "rule": "Only account access may see a same-tenant resource with no store or team targets.", "inputs": { "scenario": 8 }, "expected": 1 }
+  ]
+}

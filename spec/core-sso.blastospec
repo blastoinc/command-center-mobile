@@ -1,0 +1,116 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-sso",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Optional Blasto Core OpenID Connect sign-in for the phone. Uses PKCE S256, the system browser and blasto-command-center://auth/callback. Saves the session only after the Worker accepts the access token.",
+  "runtime": [
+    "Flutter OIDC client in lib/services/core_sso.dart",
+    "Callback observer in lib/services/core_callbacks.dart",
+    "System browser opened only for HTTPS URLs"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Offer Sign in with Blasto Core only when the Worker reports sso_enabled and sso_login_url /api/auth/sso/login.",
+      "Older Workers without those fields keep provisioned sessions unchanged.",
+      "Status may be read from /api/auth/sso/status, /api/auth/status or /api/auth/session."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "optional-core",
+      "rule": "Core sign-in is optional. Provisioned sessions keep working when Core is absent or sso_enabled is false.",
+      "severity": "must"
+    },
+    {
+      "id": "https-issuer-origin",
+      "rule": "Accept only HTTPS Core endpoints on the issuer origin. Never follow redirects. Reject userinfo, fragments or a mismatched issuer.",
+      "severity": "must"
+    },
+    {
+      "id": "pkce-s256",
+      "rule": "Use authorization code with PKCE S256, client_id command-center-mobile, scope openid profile email, surface mobile, and redirect blasto-command-center://auth/callback.",
+      "severity": "must"
+    },
+    {
+      "id": "state-nonce-claims",
+      "rule": "Check state, nonce, issuer, audience, azp, expiry and subject. An attempt expires after 15 minutes. The verifier stays in memory.",
+      "severity": "must"
+    },
+    {
+      "id": "worker-accepts-first",
+      "rule": "Save a Core sign-in only after GET /api/home accepts the access token. Then replace both provisioned sessions.",
+      "severity": "must"
+    },
+    {
+      "id": "refresh-once",
+      "rule": "Core accepts each refresh token once. Concurrent requests share one renewal. Renew shortly before expiry. Keep a still-valid token if Core is briefly unavailable.",
+      "severity": "must"
+    },
+    {
+      "id": "token-destinations",
+      "rule": "Send the access token only to the Worker. Send refresh and ID tokens only to Core.",
+      "severity": "must"
+    },
+    {
+      "id": "carplay-no-core-token",
+      "rule": "Request the mobile surface only. CarPlay keeps its own provisioned session and never uses the Core token.",
+      "severity": "must"
+    },
+    {
+      "id": "sign-out-all-apps",
+      "rule": "Sign out of all Blasto apps clears every stored session and ends the Core session with id_token_hint. If Core does not confirm, open the Core sign-out page.",
+      "severity": "must"
+    },
+    {
+      "id": "localized-errors",
+      "rule": "Show localized Core errors. Do not display server messages, codes or tokens.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": ["core-sso"],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/auth/sso/status"},
+        {"method": "GET", "path": "/api/auth/status"},
+        {"method": "GET", "path": "/api/auth/session"},
+        {"method": "GET", "path": "/api/auth/sso/login"},
+        {"method": "GET", "path": "/api/home"}
+      ],
+      "fallback_behavior": "If status is missing or sso_enabled is false, keep provisioned sessions and hide Core sign-in."
+    },
+    {
+      "service": "core",
+      "interface": "core.oidc.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        {"method": "GET", "path": "/.well-known/openid-configuration"},
+        {"method": "GET", "path": "/authorize"},
+        {"method": "POST", "path": "/token"},
+        {"method": "POST", "path": "/logout"}
+      ],
+      "fallback_behavior": "If discovery or token exchange fails, leave the previous session unchanged and show a localized failure."
+    }
+  ],
+  "architecture": {
+    "auth": {
+      "mechanisms": ["OIDC authorization code with PKCE S256", "Public client command-center-mobile"],
+      "rbac_scopes": [],
+      "mfa_methods": [],
+      "invariants": [
+        "The Worker must accept SSO_CLIENT_ID command-center-mobile.",
+        "Keep the Trust & Guardrails session through token renewals. Discard it on sign-in, sign-out and surface changes."
+      ]
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "command-center-mobile-home",
+  "repo": "blastoinc/command-center-mobile",
+  "revision": 1,
+  "purpose": "Phone home screen for Command Center Mobile. Shows workspace modules, attention, Chief of Staff, entitlements, Help Assistant and optional Core sign-in or Trust entry points.",
+  "runtime": [
+    "Flutter CalmHomeScreen in lib/screens/calm_home_screen.dart",
+    "MaterialApp titled Command Center Mobile in lib/main.dart"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Modules appear only when the Worker home payload entitles them.",
+      "Trust and Core sign-in stay hidden when those optional services are absent."
+    ]
+  },
+  "invariants": [
+    {
+      "id": "home-refresh",
+      "rule": "Load GET /api/home on start, on pull to refresh, on each SSE refresh and every 30 seconds. Ignore stale refresh results.",
+      "severity": "must"
+    },
+    {
+      "id": "access-change-reset",
+      "rule": "If me or modules change, discard Trust state, pop nested routes and reload. Sign-in, sign-out and CarPlay connect also reset the workspace.",
+      "severity": "must"
+    },
+    {
+      "id": "attention-actions",
+      "rule": "Show the attention queue only with attention:read. Approve or reject needs_approval only with bots:approve and attention:act. Remediate hard_drift only with attention:act and standards:remediate.",
+      "severity": "must"
+    },
+    {
+      "id": "mobile-confirm-dialog",
+      "rule": "On mobile, a confirmation challenge opens a review dialog. Confirm posts /api/confirm. Cancel leaves the request pending. On CarPlay the same challenge is parked.",
+      "severity": "must"
+    },
+    {
+      "id": "chief-of-staff",
+      "rule": "Show Chief of Staff input only when the home modules enable chief and the principal has chief_of_staff:tier0. Voice and text turns POST /api/chief-of-staff/turn.",
+      "severity": "must"
+    },
+    {
+      "id": "help-entry",
+      "rule": "The home app bar always offers Help Assistant. Opening it pushes HelpAssistantScreen.",
+      "severity": "must"
+    },
+    {
+      "id": "core-offer",
+      "rule": "Offer Core sign-in on the signed-out phone screen only when the Worker reports it, CarPlay is disconnected and no Core session is active. Recheck at most every 30 seconds.",
+      "severity": "must"
+    },
+    {
+      "id": "local-notifications",
+      "rule": "After a successful home refresh, send the current attention items to the native notification surface. Opening a notification inspects that item.",
+      "severity": "should"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "command-center",
+      "interface": "command-center.api.v1",
+      "api_version": "v1",
+      "required_capabilities": ["calm-home", "attention", "help-assistant"],
+      "required_endpoints": [
+        {"method": "GET", "path": "/api/home"},
+        {"method": "POST", "path": "/api/attention/:id/resolve"},
+        {"method": "POST", "path": "/api/chief-of-staff/turn"},
+        {"method": "POST", "path": "/api/entitlements/dismiss"},
+        {"method": "POST", "path": "/api/handoff/desk"},
+        {"method": "POST", "path": "/api/confirm"},
+        {"method": "POST", "path": "/api/undo"},
+        {"method": "GET", "path": "/api/sync/stream"}
+      ],
+      "fallback_behavior": "If home fails, show the signed-out retry screen and optionally offer Core sign-in."
+    }
+  ],
+  "architecture": {
+    "boundaries": [
+      "lib/screens/calm_home_screen.dart is the phone home screen.",
+      "Standards, Trust and Help Assistant open as nested screens and are specified in their own files."
+    ]
+  }
+}
