@@ -12,7 +12,7 @@ Use Node 22 for `node scripts/validate-repo.mjs`. Leave dependency installation,
 
 ## Blasto Core sign-in
 
-Treat Core sign-in as optional and offer it only when the Worker reports `sso_enabled`. Keep the `sso` blocks in [spec/service.json](spec/service.json) and [contracts/api-v1.json](contracts/api-v1.json) aligned. Accept only HTTPS Core endpoints on the issuer's origin, never follow redirects and check state, nonce and the ID token claims.
+Treat Core sign-in as optional and offer it only when the Worker reports `sso_enabled`. Keep the `sso` blocks in [spec/service.blastospec](spec/service.blastospec) and [contracts/api-v1.json](contracts/api-v1.json) aligned. Accept only HTTPS Core endpoints on the issuer's origin, never follow redirects and check state, nonce and the ID token claims.
 
 - Request the `mobile` surface. CarPlay keeps its own provisioned session and fails closed without one.
 - Save a sign-in only after the Worker accepts its token. It then replaces both provisioned sessions. Never fall back to them.
