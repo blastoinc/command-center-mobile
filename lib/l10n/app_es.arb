@@ -230,5 +230,12 @@
   "switcherRetry": "Reintentar",
   "switcherOpeningWeb": "Abriendo en el navegador...",
   "switcherClose": "Cerrar selector de aplicaciones",
-  "licenseSuspended": "Licencia suspendida. Comuníquese con su administrador para renovarla."
+  "licenseSuspended": "Licencia suspendida. Comuníquese con su administrador para renovarla.",
+  "appearance": "Apariencia",
+  "themeHelp": "Sistema sigue la apariencia de este dispositivo. Claro usa Iridescent Horizon. Oscuro usa Dusk Atelier.",
+  "themeSystem": "Sistema",
+  "themeLight": "Claro",
+  "themeDark": "Oscuro",
+  "themeSaved": "Tema guardado en su perfil",
+  "themeLocal": "Tema guardado solo en este teléfono"
 }

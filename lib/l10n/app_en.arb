@@ -230,5 +230,12 @@
   "switcherRetry": "Retry",
   "switcherOpeningWeb": "Opening in browser...",
   "switcherClose": "Close app switcher",
-  "licenseSuspended": "License suspended. Contact your administrator to renew."
+  "licenseSuspended": "License suspended. Contact your administrator to renew.",
+  "appearance": "Appearance",
+  "themeHelp": "System follows this device. Light uses Iridescent Horizon. Dark uses Dusk Atelier.",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSaved": "Theme saved to your profile",
+  "themeLocal": "Theme saved on this phone only"
 }

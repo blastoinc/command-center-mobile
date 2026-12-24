@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/labels.dart';
 import '../models/control.dart';
+import '../theme/blasto_theme.dart';
 
 class StandardsScreen extends StatelessWidget {
   final List<Json> standards;
@@ -18,9 +19,14 @@ class StandardsScreen extends StatelessWidget {
         for (final r in standards)
           Card(child: ExpansionTile(
             title: Text((r['draft'] ?? r['live'])['name']),
-            subtitle: Text([r['live']?['version'], r['draft']?['change_summary'],
-              ...rows(r['drift']).map((d) => '${d['target_id']} · ${t.label(d['status'])}')]
-                .whereType<String>().join('\n')),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (r['live']?['version'] is String) Text(r['live']['version']),
+              if (r['draft']?['change_summary'] is String) Text(r['draft']['change_summary']),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final d in rows(r['drift']))
+                  StatusPill('${d['target_id']} · ${t.label(d['status'])}', tone: '${d['status']}'),
+              ]),
+            ]),
             children: [
               SelectableText(const JsonEncoder.withIndent('  ').convert(r['history'])),
               TextButton(onPressed: () => handoff(r['standard_id']), child: Text(t.continueDesk)),

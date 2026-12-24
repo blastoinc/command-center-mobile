@@ -2,27 +2,29 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/app_switcher.dart';
+import '../theme/blasto_theme.dart';
 
 class _Palette {
-  final bool dark;
-  _Palette(BuildContext context) : dark = Theme.of(context).brightness == Brightness.dark;
-  Color get surface => dark ? const Color(0xff282725) : const Color(0xfffffefa);
-  Color get ink => dark ? const Color(0xfff7f6f2) : const Color(0xff1f1e1d);
-  Color get muted => dark ? const Color(0xffa9a79d) : const Color(0xff5b5c53);
-  Color get line => dark ? const Color(0xff3a3936) : const Color(0xffd9d9cf);
-  Color get accent => dark ? const Color(0xfff29a75) : const Color(0xffad4828);
-  Color get selected => dark ? const Color(0xff2e2521) : const Color(0xfffff1e6);
+  final BlastoColors colors;
+  _Palette(BuildContext context) : colors = BlastoColors.of(context);
+  bool get dark => colors == BlastoColors.dark;
+  Color get surface => colors.surface;
+  Color get ink => colors.ink;
+  Color get muted => colors.muted;
+  Color get line => colors.line;
+  Color get accent => colors.accent;
+  Color get selected => colors.accentSoft;
 
   TextStyle label(double size, [FontWeight weight = FontWeight.w600]) =>
       TextStyle(fontFamily: 'Inter', fontSize: size, fontWeight: weight, color: ink);
 
   ButtonStyle button({bool row = false, bool active = false}) => TextButton.styleFrom(
-    minimumSize: Size(48, row ? 56 : 48),
+    minimumSize: Size(BlastoRadii.touch, row ? 56 : BlastoRadii.touch),
     padding: row ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
         : const EdgeInsets.only(left: 8, right: 12),
     visualDensity: VisualDensity.standard,
     backgroundColor: active ? selected : null,
-    shape: row ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
+    shape: row ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(BlastoRadii.button))
         : const StadiumBorder(),
   ).copyWith(
     overlayColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.1)),
@@ -33,7 +35,7 @@ class _Palette {
   Widget icon(String id) => Container(
     foregroundDecoration: dark ? BoxDecoration(
       borderRadius: BorderRadius.circular(5.25),
-      border: Border.all(color: const Color.fromRGBO(169, 167, 157, 0.70)),
+      border: Border.all(color: muted.withValues(alpha: 0.70)),
     ) : null,
     child: Image.asset('assets/repo-icons/$id-512.png', width: 24, height: 24,
         excludeFromSemantics: true),
@@ -85,11 +87,11 @@ class _TriggerState extends State<_Trigger> {
       useSafeArea: true,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 480),
-      backgroundColor: colors.surface,
+      backgroundColor: colors.colors.raised,
       barrierLabel: t.switcherClose,
-      barrierColor: colors.dark ? const Color.fromRGBO(0, 0, 0, 0.56)
-          : const Color.fromRGBO(31, 30, 29, 0.40),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      barrierColor: colors.ink.withValues(alpha: colors.dark ? 0.56 : 0.40),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BlastoRadii.sheet))),
       sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation : const AnimationStyle(duration: Duration(milliseconds: 240)),
       builder: (_) => _Sheet(controller),
@@ -175,6 +177,8 @@ class _SheetState extends State<_Sheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Center(child: Container(width: 32, height: 4,
               decoration: BoxDecoration(color: colors.muted, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 8),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: BrandRule()),
           const SizedBox(height: 8),
           Padding(padding: const EdgeInsets.all(8),
               child: Semantics(header: true, child: Text(t.switcherSheetTitle, style: colors.label(16)))),

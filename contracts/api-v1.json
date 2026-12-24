@@ -41,6 +41,7 @@
   },
   "routes": [
     "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements","GET /api/app-switcher",
+    "GET /api/profile/theme","PUT /api/profile/theme",
     "POST /api/entitlements/sync","POST /api/entitlements/dismiss","GET /api/bots",
     "POST /api/bots/telemetry","POST /api/bots/:botId/action","GET /api/standards",
     "POST /api/standards","PATCH /api/standards/:id","POST /api/standards/:id/publish",

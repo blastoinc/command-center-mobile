@@ -44,6 +44,20 @@
     "carplay": "Requires its own provisioned session. Never uses the Core token.",
     "withoutCore": "Provisioned sessions are unchanged"
   },
+  "theme": {
+    "setting": "theme_preference",
+    "values": ["system", "light", "dark"],
+    "default": "system",
+    "light": "06 Iridescent Horizon",
+    "dark": "03 Dusk Atelier",
+    "tokens": "blastoinc/branding/tokens/brand-tokens.json",
+    "resolution": "Employee choice, then operating system appearance, then light",
+    "cache": "Native device store. Sign-out keeps the last local value.",
+    "profile": ["GET /api/profile/theme", "PUT /api/profile/theme"],
+    "core": "After a Core sign-in the Worker relays theme_preference with the caller's own Core session. The Core value wins unless the user has just picked a theme. CarPlay never uses the Core token.",
+    "fallback": "Without Core sign-in, or when Core does not confirm, the phone keeps the local value.",
+    "ui": "Appearance on the home app bar. System, Light and Dark. 44px touch targets."
+  },
   "trust_guardrails": {
     "repository": "blastoinc/core",
     "contract": "spec/trust-guardrails.blasto.blastospec",
@@ -76,6 +90,7 @@
   "ai": {"model_id":"astra-6.3-ultra","env":"ASTRA_MODEL_ID","fallback":false,"gateway":"/api/chief-of-staff/turn"},
   "routes": [
     "GET /api/health","GET /api/capabilities","GET /api/home","GET /api/entitlements","GET /api/app-switcher",
+    "GET /api/profile/theme","PUT /api/profile/theme",
     "POST /api/entitlements/sync","POST /api/entitlements/dismiss","GET /api/bots",
     "POST /api/bots/telemetry","POST /api/bots/:botId/action","GET /api/standards",
     "POST /api/standards","PATCH /api/standards/:id","POST /api/standards/:id/publish",
@@ -104,5 +119,5 @@
       "severity": "must"
     }
   ],
-  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","app_switcher","carplay","audit","undo","help-assistant","core-sso","trust_guardrails"]
+  "capabilities":["calm-home","attention","sse","desk-handoff","adaptive-entitlements","app_switcher","carplay","audit","undo","help-assistant","core-sso","trust_guardrails","theme-preference"]
 }

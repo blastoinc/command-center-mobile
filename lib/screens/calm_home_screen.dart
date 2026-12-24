@@ -13,16 +13,20 @@ import '../services/core_callbacks.dart';
 import '../services/core_sso.dart';
 import '../services/guards.dart';
 import '../services/session_manager.dart';
+import '../services/theme_preference.dart';
 import '../services/trust_client.dart';
+import '../theme/blasto_theme.dart';
 import 'app_switcher_bar.dart';
 import 'help_assistant_screen.dart';
 import 'standards_screen.dart';
+import 'theme_sheet.dart';
 import 'trust_screen.dart';
 
 class CalmHomeScreen extends StatefulWidget {
   final ControlPlaneClient client;
   final CoreCallbacks? callbacks;
-  const CalmHomeScreen(this.client, {this.callbacks, super.key});
+  final ThemeController? theme;
+  const CalmHomeScreen(this.client, {this.callbacks, this.theme, super.key});
   @override
   State<CalmHomeScreen> createState() => _CalmHomeScreenState();
 }
@@ -314,6 +318,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
             (entitlements is Json ? entitlements['revision'] : null);
         client.switcher.bind(jsonEncode([result['tenant_id'], result['user_sub'], result['me'], result['modules']]),
             revision: revision is int ? revision : null);
+        final theme = widget.theme;
+        if (theme != null) unawaited(theme.pull(client));
       }
       TrustClient? next;
       try {
@@ -438,22 +444,34 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       refresh();
     }
 
+    final colors = BlastoColors.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-        if (offered) ...[
-          if (status != null)
-            Semantics(liveRegion: true, child: Text(status, textAlign: TextAlign.center)),
-          FilledButton.icon(
-            onPressed: coreBusy ? null : startCore,
-            icon: const Icon(Icons.login),
-            label: Text(t.coreSignIn),
-          ),
-          Text(t.coreHint, textAlign: TextAlign.center),
-          OutlinedButton(onPressed: retry, child: Text(t.retry)),
-        ] else
-          FilledButton(onPressed: retry, child: Text(t.retry)),
-      ]),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+            const BrandRule(),
+            Text('Command Center Mobile', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+            if (offered) ...[
+              if (status != null)
+                Semantics(liveRegion: true, child: Text(status, textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.dangerText))),
+              FilledButton.icon(
+                onPressed: coreBusy ? null : startCore,
+                icon: coreBusy
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(
+                        strokeWidth: 2, color: colors.onAccent))
+                    : const Icon(Icons.login),
+                label: Text(t.coreSignIn),
+              ),
+              Text(t.coreHint, textAlign: TextAlign.center, style: TextStyle(color: colors.muted)),
+              OutlinedButton(onPressed: coreBusy ? null : retry, child: Text(t.retry)),
+            ] else
+              FilledButton(onPressed: retry, child: Text(t.retry)),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -467,7 +485,14 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       onPressed: () => Navigator.push(context,
           MaterialPageRoute<void>(builder: (_) => const HelpAssistantScreen())),
     );
+    final theme = widget.theme;
+    final appearance = theme == null ? null : IconButton(
+      icon: const Icon(Icons.brightness_6_outlined),
+      tooltip: t.appearance,
+      onPressed: () => showThemeSheet(context, theme, client: client, onSaved: message),
+    );
     final account = [
+      if (appearance != null) appearance,
       if (sessions.core != null)
         IconButton(icon: const Icon(Icons.logout), tooltip: t.coreSignOut, onPressed: signOut),
     ];
@@ -485,7 +510,11 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     if (h == null) {
       return Scaffold(
         appBar: bar([help, ...account]),
-        body: Center(child: failed ? signedOut() : const CircularProgressIndicator()),
+        body: Center(child: failed ? signedOut() : Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(width: 120, child: BrandRule()),
+          const SizedBox(height: 16),
+          const CircularProgressIndicator(),
+        ])),
       );
     }
     final core = trust;
@@ -515,11 +544,13 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
                 post('/chief-of-staff/turn', {'prompt': input.text});
                 input.clear();
               }))),
-          if (activated.isNotEmpty) ListTile(title: Text('${t.activated} · ${activated.map(t.label).join(', ')}'),
+          if (activated.isNotEmpty) Card(child: ListTile(title: Text('${t.activated} · ${activated.map(t.label).join(', ')}'),
             trailing: IconButton(tooltip: t.dismiss, icon: const Icon(Icons.close),
-              onPressed: () => post('/entitlements/dismiss', {}))),
-          if ((h['warnings'] as List).isNotEmpty) Text('${t.usage} · ${h['warnings'].last}%'),
-          Wrap(spacing: 8, children: [
+              onPressed: () => post('/entitlements/dismiss', {})))),
+          if ((h['warnings'] as List).isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 8),
+                child: StatusPill('${t.usage} · ${h['warnings'].last}%', tone: 'warning')),
+          Wrap(spacing: 8, runSpacing: 8, children: [
             if (core != null && core.surface == 'mobile')
               ActionChip(avatar: const Icon(Icons.shield_outlined), label: Text(t.trustTitle),
                 onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
@@ -527,7 +558,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
             if (modules.bots) ActionChip(label: Text('${t.bots} · ${bots.length}'), onPressed: () =>
               showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
                 for (final b in bots) ListTile(title: Text(b['display_name']),
-                  subtitle: Text(' ${t.label(b['status'])} · ${b['current_objective']}')),
+                  subtitle: Text(b['current_objective']),
+                  trailing: StatusPill(t.label(b['status']), tone: '${b['status']}')),
               ]))),
             for (final product in modules.standards)
               ActionChip(label: Text('${t.label(product)} · ${h['summary'][product]['hard_drift']} ${t.drift}'),
@@ -537,19 +569,24 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
                     (id) => post('/handoff/desk', {'standard_id': id}))))),
           ]),
           if (guard.allows(Permission.read)) ...[
-            Text(t.attention, style: Theme.of(context).textTheme.titleLarge),
-            if (items.isEmpty) ListTile(leading: const Icon(Icons.check_circle_outline), title: Text(t.clear)),
+            Padding(padding: const EdgeInsets.only(top: 16, bottom: 8),
+                child: Text(t.attention, style: Theme.of(context).textTheme.titleLarge)),
+            if (items.isEmpty) Card(child: ListTile(
+                leading: Icon(Icons.check_circle_outline, color: BlastoColors.of(context).success.text),
+                title: Text(t.clear))),
             for (final i in items) Dismissible(
               key: ValueKey(i.id),
               direction: canApprove(i) ? DismissDirection.horizontal : DismissDirection.none,
-              background: Align(alignment: Alignment.centerLeft, child: Text(t.approve)),
-              secondaryBackground: Align(alignment: Alignment.centerRight, child: Text(t.reject)),
+              background: Align(alignment: Alignment.centerLeft, child: StatusPill(t.approve, tone: 'success')),
+              secondaryBackground: Align(alignment: Alignment.centerRight, child: StatusPill(t.reject, tone: 'danger')),
               confirmDismiss: (direction) async {
                 await post('/attention/${i.id}/resolve', {'action': direction == DismissDirection.startToEnd ? 'approve' : 'reject'});
                 return false;
               },
-              child: ListTile(title: Text(i.title), subtitle: Text(t.label(i.reason)),
-                trailing: const Icon(Icons.chevron_right), onTap: () => inspect(i)),
+              child: Card(child: ListTile(title: Text(i.title),
+                subtitle: Padding(padding: const EdgeInsets.only(top: 6),
+                    child: StatusPill(t.label(i.reason), tone: i.reason)),
+                trailing: const Icon(Icons.chevron_right), onTap: () => inspect(i))),
             ),
           ],
         ],

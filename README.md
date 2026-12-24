@@ -30,6 +30,10 @@ The app checks the new token with the Worker, then stores the tokens and removes
 
 **Sign out of all Blasto apps** clears every session on the phone and ends the Core session. If Core does not confirm, the Core sign-out page opens in the browser. A sign-out in another Blasto app takes effect here when the Worker or Core refuses the session. Provisioned sessions work as before without Core.
 
+## Theme
+
+The phone uses the locked Blasto Inc product themes from [blastoinc/branding](https://github.com/blastoinc/branding): 06 Iridescent Horizon in light mode and 03 Dusk Atelier in dark mode. `theme_preference` is `system` (default), `light` or `dark`. The value is stored on the device. After a Core sign-in, `GET` and `PUT /api/profile/theme` sync the same setting with the Core profile. If Core does not confirm, the phone keeps the local value. CarPlay never uses the Core token.
+
 ## Trust & Guardrails
 
 The optional [Core v1 client](lib/services/trust_client.dart) uses the same HTTPS origin and provisioned surface sessions. Deployments must route /api/trust to Core and expose capabilities.trust_guardrails through /api/capabilities. The [service spec](spec/service.blastospec) lists the supported flags separately from the Worker contract. Older deployments keep the existing home screen. The nested version must be v1 and the base must be /api/trust.

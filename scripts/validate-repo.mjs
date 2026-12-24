@@ -135,12 +135,13 @@ assert.equal(api.sse.contentType, 'text/event-stream');
 assert.equal(api.sse.format, 'data: {"refresh":true}\n\n');
 assert.deepEqual(api.routes, service.routes);
 assert.equal(new Set(api.routes).size, api.routes.length, 'Duplicate API route');
-for (const route of api.routes) assert.match(route, /^(GET|PATCH|POST) \/api\/[\w:/-]+$/);
+for (const route of api.routes) assert.match(route, /^(GET|PATCH|POST|PUT) \/api\/[\w:/-]+$/);
 assert.deepEqual(api.app_switcher, service.app_switcher);
 for (const route of [
   'GET /api/home', 'GET /api/health', 'GET /api/capabilities', 'GET /api/rbac/me',
   'GET /api/bots', 'GET /api/standards', 'GET /api/audit', 'GET /api/sync/stream',
   'GET /api/attention', 'GET /api/entitlements', 'GET /api/app-switcher',
+  'GET /api/profile/theme', 'PUT /api/profile/theme',
 ]) {
   assert(api.routes.includes(route), 'Missing route ' + route);
 }
@@ -220,6 +221,40 @@ for (const method of ['coreSession', 'adoptCoreSession', 'saveCoreSession', 'cle
   assert(scene.includes('case "' + method + '":'), 'Missing iOS method ' + method);
 }
 assert.match(sessions, /token == core\?\.accessToken\) throw SessionUnavailable/);
+
+assert(service.capabilities.includes('theme-preference'));
+assert.equal(service.theme.setting, 'theme_preference');
+assert.deepEqual(service.theme.values, ['system', 'light', 'dark']);
+assert.equal(service.theme.default, 'system');
+assert.equal(service.theme.light, '06 Iridescent Horizon');
+assert.equal(service.theme.dark, '03 Dusk Atelier');
+assert.deepEqual(service.theme.profile, ['GET /api/profile/theme', 'PUT /api/profile/theme']);
+const theme = read('lib/theme/blasto_theme.dart');
+const themePref = read('lib/services/theme_preference.dart');
+const main = read('lib/main.dart');
+for (const token of ['F8F7FC', '7C3AED', 'FF785A', '141318', '0D9488', '34D399']) {
+  assert(theme.toUpperCase().includes(token), 'Missing theme token ' + token);
+}
+assert.match(theme, /button = 11/);
+assert.match(theme, /input = 10/);
+assert.match(theme, /card = 16/);
+assert.match(theme, /sheet = 20/);
+assert.match(theme, /touch = 44/);
+assert.match(themePref, /theme_preference/);
+assert.match(themePref, /\/profile\/theme/);
+assert.match(main, /themeMode: theme\.mode/);
+assert.match(main, /blastoTheme\(Brightness\.light\)/);
+assert.match(main, /blastoTheme\(Brightness\.dark\)/);
+assert(android.includes('"themePreference"'));
+assert(android.includes('"saveThemePreference"'));
+assert(scene.includes('case "themePreference":'));
+assert(scene.includes('case "saveThemePreference":'));
+const legacy = ['086459', '282725', 'fffefa', 'ad4828', 'f29a75', '1f1e1d', 'f7f6f2', 'd9d9cf', '5b5c53'];
+for (const file of ['lib/main.dart', 'lib/theme/blasto_theme.dart', 'lib/screens/app_switcher_bar.dart',
+    'lib/screens/calm_home_screen.dart', 'lib/screens/theme_sheet.dart']) {
+  const source = read(file).toLowerCase();
+  for (const color of legacy) assert(!source.includes(color), file + ' still uses legacy color ' + color);
+}
 
 for (const language of ['en', 'es']) {
   const arb = json('lib/l10n/app_' + language + '.arb');
