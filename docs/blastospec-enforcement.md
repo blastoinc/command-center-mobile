@@ -18,7 +18,7 @@ The scan does not yet recognize this app's Dart calls, such as `client.call('/ho
 
 Routes are also read from `.blasto` files. Comments and top-level `test(...)` assertions in them are ignored, so a commented-out route does not need a spec entry.
 
-`python3 scripts/test_blastospec_coverage.py` tests the check itself. The workflow runs it first.
+`python3 scripts/test_blastospec_coverage.py` tests the check itself against temporary fixtures. The workflow runs it first. Only the coverage step that follows decides whether gaps in this repository fail CI.
 
 ## Settings
 

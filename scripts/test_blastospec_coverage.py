@@ -10,8 +10,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 import blastospec_coverage as coverage
 
-REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "blastospec_coverage.py"
+SCRIPT = Path(__file__).resolve().parent / "blastospec_coverage.py"
 
 
 def found(source):
@@ -89,19 +88,24 @@ if (path === "/api/after") {}
 
 
 class Enforcement(unittest.TestCase):
+    """Uses temporary fixtures only. The workflow's coverage step decides whether this repository's gaps fail CI."""
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.write("CLAUDE.md", "Read spec/service.blastospec.")
         self.write("AGENTS.md", "Read spec/service.blastospec.")
-        self.write(coverage.SETTINGS_FILE, (REPO / coverage.SETTINGS_FILE).read_text(encoding="utf-8"))
+        self.settings(coverage_check="required", require_spec="required")
         self.spec("/api/listed")
 
     def write(self, name, text):
         file = self.root / name
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, encoding="utf-8")
+
+    def settings(self, **levels):
+        self.write(coverage.SETTINGS_FILE, json.dumps(levels))
 
     def spec(self, *paths):
         self.write("spec/service.blastospec", json.dumps({"endpoints": [{"method": "GET", "path": p} for p in paths]}))
@@ -111,14 +115,23 @@ class Enforcement(unittest.TestCase):
         done = subprocess.run([sys.executable, str(SCRIPT), "--root", str(self.root)], env={**env, **variables}, capture_output=True, text=True)
         return done.returncode, done.stdout
 
-    def test_repository_requires_coverage_and_spec(self):
-        level = json.loads((REPO / coverage.SETTINGS_FILE).read_text(encoding="utf-8"))
-        self.assertEqual((level["coverage_check"], level["require_spec"]), ("required", "required"))
-
-    def test_repository_passes(self):
-        self.root = REPO
-        code, output = self.check()
-        self.assertEqual(code, 0, output)
+    def test_variables_override_the_settings_file(self):
+        self.write("blasto/routes.blasto", 'if (action === "GET /api/extra") {}')
+        gap = "GET /api/extra (blasto/routes.blasto) is not listed"
+        cases = [
+            # file level, variable, exit code, expected output
+            ("required", "", 1, "error: " + gap),
+            ("required", "warn", 0, "warning: " + gap),
+            ("required", "off", 0, "coverage_check: off"),
+            ("warn", "", 0, "warning: " + gap),
+            ("warn", "required", 1, "error: " + gap),
+        ]
+        for level, variable, expected, text in cases:
+            with self.subTest(file=level, variable=variable):
+                self.settings(coverage_check=level, require_spec="required")
+                code, output = self.check(BLASTOSPEC_COVERAGE_CHECK=variable)
+                self.assertEqual(code, expected, output)
+                self.assertIn(text, output)
 
     def test_listed_route_passes(self):
         self.write("blasto/routes.blasto", 'if (action === "GET /api/listed") {}')
