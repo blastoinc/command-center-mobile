@@ -38,9 +38,9 @@ The phone uses the locked Blasto Inc product themes from [blastoinc/branding](ht
 
 The optional [Core v1 client](lib/services/trust_client.dart) uses the same HTTPS origin and provisioned surface sessions. Deployments must route /api/trust to Core and expose capabilities.trust_guardrails through /api/capabilities. The [service spec](spec/service.blastospec) lists the supported flags separately from the Worker contract. Older deployments keep the existing home screen. The nested version must be v1 and the base must be /api/trust.
 
-Core enforces fleet:manage, owner restrictions, MFA, tenant isolation and action risk. X-Blasto-Surface reflects the active binding. The client never selects a principal. The CarPlay menu offers immediate pause for the current user and visible bot, store and organization IDs. Only a pending message.send can be approved by voice. Resume and management require mobile.
+Core enforces fleet:manage, owner restrictions, MFA, workspace isolation and action risk. X-Blasto-Surface reflects the active binding. The client never selects a principal. The CarPlay menu offers immediate pause for the current user and visible bot, store and organization IDs. Only a pending message.send can be approved by voice. Resume stays on the phone.
 
-The mobile view polls the selected approvals, usage or breaker panel every 30 seconds. Connector leases are held in memory until the workspace or session changes. Audit exports use the native file picker. Simulation sends only a dry-run request. The suggested standards.remediate action describes the Worker attention operation and Core assigns its risk, including the high-risk floor for unknown names.
+The phone Trust screen shows pending approvals and emergency stop, and polls those lists every 30 seconds. Limits, history, temporary permissions, previews and automatic pauses open in Blasto Core. Standards on the phone show rules as plain sentences.
 
 ## Help Assistant
 

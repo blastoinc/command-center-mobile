@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:command_center_mobile/l10n/app_localizations.dart';
 import 'package:command_center_mobile/models/control.dart';
 import 'package:command_center_mobile/screens/calm_home_screen.dart';
+import 'package:command_center_mobile/screens/standards_screen.dart';
 import 'package:command_center_mobile/services/car_play_template_controller.dart';
 import 'package:command_center_mobile/services/car_play_voice_controller.dart';
 import 'package:command_center_mobile/services/control_plane_client.dart';
@@ -126,6 +127,77 @@ void main() {
     expect(rule.evaluate({'x': 6, 'name': 'yes'}), Drift.hardDrift);
     expect(rule.evaluate(null), Drift.stale);
   });
+  testWidgets('standards show rules as sentences', (tester) async {
+    await tester.pumpWidget(app(StandardsScreen([
+      {
+        'standard_id': 's1',
+        'scope': {'type': 'store', 'ids': ['4']},
+        'live': {
+          'name': 'Hours',
+          'description': 'Keep stores open',
+          'version': 'v2',
+          'rules_payload': {'all': [
+            {'field': 'x', 'op': 'range', 'value': [0, 4]},
+            {'not': {'field': 'name', 'op': 'regex', 'value': '^no'}},
+          ]},
+        },
+        'history': [
+          {'version': 'v2', 'state': 'published', 'change_summary': 'Widen hours'},
+        ],
+        'drift': [
+          {'target_id': '4', 'status': 'compliant'},
+        ],
+      },
+    ], (_) async {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hours'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Applies to'), findsOneWidget);
+    expect(find.textContaining('Store: 4'), findsOneWidget);
+    expect(find.textContaining('x is between 0 and 4'), findsOneWidget);
+    expect(find.textContaining('Not: (name matches ^no)'), findsOneWidget);
+    expect(find.textContaining('{'), findsNothing);
+    expect(find.textContaining('Widen hours'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('nested standard groups keep their boundaries', (tester) async {
+    await tester.pumpWidget(app(StandardsScreen([
+      {
+        'standard_id': 's1',
+        'live': {
+          'name': 'Required extra',
+          'rules_payload': {'all': [
+            {'any': [
+              {'field': 'a', 'op': 'eq', 'value': 'A'},
+              {'field': 'b', 'op': 'eq', 'value': 'B'},
+            ]},
+            {'field': 'c', 'op': 'eq', 'value': 'C'},
+          ]},
+        },
+      },
+      {
+        'standard_id': 's2',
+        'live': {
+          'name': 'Any of three',
+          'rules_payload': {'all': [
+            {'any': [
+              {'field': 'a', 'op': 'eq', 'value': 'A'},
+              {'field': 'b', 'op': 'eq', 'value': 'B'},
+              {'field': 'c', 'op': 'eq', 'value': 'C'},
+            ]},
+          ]},
+        },
+      },
+    ], (_) async {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Required extra'));
+    await tester.pumpAndSettle();
+    expect(find.text('All of these: (Any of these: (a is A; b is B); c is C)'), findsOneWidget);
+    await tester.tap(find.text('Any of three'));
+    await tester.pumpAndSettle();
+    expect(find.text('All of these: (Any of these: (a is A; b is B; c is C))'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('nothing forced on a single product home', (tester) async {
     await tester.pumpWidget(app(CalmHomeScreen(FakeClient())));
     await tester.pumpAndSettle();
@@ -154,7 +226,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('workspace changes close Core audit and invalidate native pause targets', (tester) async {
+  testWidgets('workspace changes close Core Trust and invalidate native pause targets', (tester) async {
     final client = TrustHomeClient();
     final messenger = tester.binding.defaultBinaryMessenger;
     final car = jsonEncode({'surface': 'carplay', 'token': UniqueKey().toString()});
@@ -180,16 +252,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Trust & Guardrails'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Emergency stop'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Audit trail').last);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('audit-a'), findsOneWidget);
+    expect(find.text('Emergency stop'), findsOneWidget);
+    expect(find.textContaining('store-a'), findsOneWidget);
+    expect(find.text('Audit trail'), findsNothing);
 
     client.tenant = 'b';
     await tester.pump(const Duration(seconds: 30));
     await tester.pumpAndSettle();
-    expect(find.textContaining('audit-a'), findsNothing);
+    expect(find.textContaining('store-a'), findsNothing);
     await send('carplayConnected');
     await tester.pumpAndSettle();
     expect(find.text('Trust & Guardrails'), findsNothing);

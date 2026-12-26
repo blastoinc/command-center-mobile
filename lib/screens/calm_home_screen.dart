@@ -205,6 +205,32 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     }
   }
 
+  Uri? coreTrustUrl() {
+    for (final app in client.switcher.apps) {
+      if (app.id == 'core') return app.web;
+    }
+    final issuer = sessions.core?.provider.issuer;
+    return issuer == null ? null : Uri.tryParse(issuer);
+  }
+
+  String reviewText(Json challenge) {
+    final lines = <String>[];
+    final impact = challenge['impact'];
+    if (impact is Map) {
+      final action = impact['action'];
+      final name = impact['name'];
+      if (action is String) lines.add('${t.label(action)} ${name ?? ''}'.trim());
+    }
+    final scope = challenge['scope'];
+    if (scope is Map) {
+      final stores = strings(scope['store_ids'] ?? scope['stores']);
+      final teams = strings(scope['team_ids'] ?? scope['teams']);
+      if (stores.isNotEmpty) lines.add('${t.store}: ${stores.join(', ')}');
+      if (teams.isNotEmpty) lines.add('${t.team}: ${teams.join(', ')}');
+    }
+    return lines.isEmpty ? t.review : lines.join('\n');
+  }
+
   Future<void> signOut() async {
     final core = sessions.core;
     final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -369,8 +395,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
         }
         final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
           title: Text(t.review),
-          content: SingleChildScrollView(child: Text(const JsonEncoder.withIndent('  ')
-              .convert([challenge['scope'], challenge['impact']]))),
+          content: SingleChildScrollView(child: Text(reviewText(challenge))),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.cancel)),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.confirm)),
@@ -394,15 +419,11 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
   Future<void> inspect(AttentionItem i) async {
     final generation = sessions.generation;
     final b = rows(home!['bots']).where((b) => b['bot_id'] == i.data['bot_id']).firstOrNull;
-    final core = trust;
     final choices = <String, String>{
       if (canApprove(i)) ...{'approve': t.approve, 'reject': t.reject},
       if (guard.allows(Permission.act) && i.reason == 'parked') 'review': t.review,
       if (guard.allows(Permission.act) && guard.allows(Permission.remediate) && i.reason == 'hard_drift')
-        ...{
-          if (core != null && core.surface == 'mobile' && core.features.has('dry_run')) 'simulate': t.dryRun,
-          'remediate': t.remediate,
-        },
+        'remediate': t.remediate,
       if (guard.allows(Permission.act) && guard.allows(Permission.direct) && ['blocked','error'].contains(i.reason))
         'resolve': t.resolve,
       if (i.data['rank'] != 0) 'desk': t.desk,
@@ -414,12 +435,6 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
           ListTile(title: Text(entry.value), onTap: () => Navigator.pop(ctx, entry.key)),
       ])));
     if (action == null || !mounted || generation != sessions.generation) return;
-    if (action == 'simulate') {
-      if (core == null || !core.active) return;
-      await Navigator.push(context, MaterialPageRoute<void>(
-          builder: (_) => TrustScreen(core, remediation: i)));
-      return;
-    }
     if (action == 'desk') return post('/handoff/desk', {'id': i.id});
     await post('/attention/${i.id}/resolve', {'action': action});
   }
@@ -554,7 +569,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
             if (core != null && core.surface == 'mobile')
               ActionChip(avatar: const Icon(Icons.shield_outlined), label: Text(t.trustTitle),
                 onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
-                  builder: (_) => TrustScreen(core)))),
+                  builder: (_) => TrustScreen(core, coreUrl: coreTrustUrl(), openCore: openBrowser)))),
             if (modules.bots) ActionChip(label: Text('${t.bots} · ${bots.length}'), onPressed: () =>
               showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
                 for (final b in bots) ListTile(title: Text(b['display_name']),
