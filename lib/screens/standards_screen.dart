@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/labels.dart';
+import '../markdown/markdown_view.dart';
 import '../models/control.dart';
 import '../theme/blasto_theme.dart';
 
@@ -70,9 +71,12 @@ class StandardsScreen extends StatelessWidget {
             title: Text((r['draft'] ?? r['live'])['name']),
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if ((r['draft'] ?? r['live'])['description'] is String)
-                Text((r['draft'] ?? r['live'])['description']),
+                MarkdownView((r['draft'] ?? r['live'])['description'],
+                    style: Theme.of(context).textTheme.bodyMedium),
               if (r['live']?['version'] is String) Text(r['live']['version']),
-              if (r['draft']?['change_summary'] is String) Text(r['draft']['change_summary']),
+              if (r['draft']?['change_summary'] is String)
+                MarkdownView(r['draft']['change_summary'],
+                    style: Theme.of(context).textTheme.bodyMedium),
               Text('${t.appliesTo} · ${appliesTo(r['scope'], t)}'),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final d in rows(r['drift']))
@@ -91,11 +95,11 @@ class StandardsScreen extends StatelessWidget {
                       child: Text(t.changes, style: Theme.of(context).textTheme.titleMedium),
                     ),
                     for (final version in rows(r['history']))
-                      Text([
+                      MarkdownView([
                         if (version['version'] is String) version['version'],
                         if (version['state'] is String) t.label(version['state']),
                         if (version['change_summary'] is String) version['change_summary'],
-                      ].join(' · ')),
+                      ].join(' · '), style: Theme.of(context).textTheme.bodyMedium),
                   ],
                   TextButton(onPressed: () => handoff(r['standard_id']), child: Text(t.continueDesk)),
                 ]),

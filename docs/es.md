@@ -12,7 +12,7 @@ Seleccione Guardar para mi escritorio para retomar un asunto más tarde. Para re
 
 ## Consulte al jefe de gabinete
 
-Escriba una pregunta o toque el micrófono y hable. Por ejemplo, pregunte «¿Qué bots están bloqueados?». Abra Conversación para consultar las respuestas anteriores. Si aparece Deshacer, puede usar esa opción para revertir la acción.
+Escriba una pregunta o toque el micrófono y hable. Por ejemplo, pregunte «¿Qué bots están bloqueados?». La respuesta y Conversación muestran Markdown con formato. Si aparece Deshacer, puede usar esa opción para revertir la acción.
 
 ## Utilice Apple CarPlay
 

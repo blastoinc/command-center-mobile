@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/labels.dart';
+import '../markdown/markdown_view.dart';
 import '../models/control.dart';
 import '../models/trust.dart';
 import '../services/car_play_template_controller.dart';
@@ -382,6 +383,41 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       })));
   }
 
+  Future<void> showReply(String text, [String? undo]) async {
+    if (!mounted) return;
+    final generation = sessions.generation;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.chief, style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
+                child: SingleChildScrollView(child: MarkdownView(text)),
+              ),
+              if (undo != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    if (generation == sessions.generation) post('/undo', {'id': undo});
+                  },
+                  child: Text(t.undo),
+                ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.close)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> post(String path, Json body) async {
     final generation = sessions.generation;
     try {
@@ -406,7 +442,11 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
         }
         return;
       }
-      message(result['text'] ?? t.saved, result['undo']);
+      if (path == '/chief-of-staff/turn' && result['text'] is String) {
+        await showReply(result['text'] as String, result['undo'] is String ? result['undo'] as String : null);
+      } else {
+        message(result['text'] ?? t.saved, result['undo']);
+      }
       await refresh();
     } catch (_) {
       if (mounted) message(t.invalid);
@@ -430,7 +470,9 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     };
     final action = await showModalBottomSheet<String>(context: context, builder: (ctx) =>
       SafeArea(child: ListView(shrinkWrap: true, children: [
-        ListTile(title: Text(i.title), subtitle: Text(b?['blocker_summary'] ?? b?['current_objective'] ?? t.label(i.reason))),
+        ListTile(title: Text(i.title), subtitle: MarkdownView(
+            '${b?['blocker_summary'] ?? b?['current_objective'] ?? t.label(i.reason)}',
+            style: Theme.of(context).textTheme.bodyMedium)),
         for (final entry in choices.entries)
           ListTile(title: Text(entry.value), onTap: () => Navigator.pop(ctx, entry.key)),
       ])));
@@ -540,7 +582,9 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       appBar: bar([
         if (modules.chief) IconButton(icon: const Icon(Icons.history), tooltip: t.history, onPressed: () =>
           showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
-            for (final turn in rows(h['history'])) ListTile(title: Text(turn['prompt']), subtitle: Text(turn['text']),
+            for (final turn in rows(h['history'])) ListTile(
+              title: Text('${turn['prompt'] ?? ''}'),
+              subtitle: MarkdownView('${turn['text'] ?? ''}', style: Theme.of(context).textTheme.bodyMedium),
               trailing: turn['undo'] == null ? null : TextButton(
                 onPressed: () {
                   if (generation == sessions.generation) post('/undo', {'id': turn['undo']});
@@ -573,7 +617,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
             if (modules.bots) ActionChip(label: Text('${t.bots} · ${bots.length}'), onPressed: () =>
               showModalBottomSheet<void>(context: context, builder: (_) => ListView(children: [
                 for (final b in bots) ListTile(title: Text(b['display_name']),
-                  subtitle: Text(b['current_objective']),
+                  subtitle: MarkdownView('${b['current_objective'] ?? ''}',
+                      style: Theme.of(context).textTheme.bodyMedium),
                   trailing: StatusPill(t.label(b['status']), tone: '${b['status']}')),
               ]))),
             for (final product in modules.standards)

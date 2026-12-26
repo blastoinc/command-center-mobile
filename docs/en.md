@@ -12,7 +12,7 @@ Choose Queue that for my desk on an item to save it for later. To review a stand
 
 ## Ask the Chief of Staff
 
-Type a question or tap the microphone and speak. For example, ask “Which bots are blocked?” Open Conversation to review earlier answers. If Undo appears, you can use it to reverse that action.
+Type a question or tap the microphone and speak. For example, ask “Which bots are blocked?” The reply and Conversation show formatted Markdown. If Undo appears, you can use it to reverse that action.
 
 ## Use Apple CarPlay
 
