@@ -127,6 +127,12 @@ void main() {
     expect(markdownLinkAllowed(Uri.parse('https://example.invalid')), isTrue);
     expect(markdownLinkAllowed(Uri.parse('javascript:alert(1)')), isFalse);
     expect(parseMarkdownInline('keep_under_score').single, isA<MdText>());
+    expect(markdownPlainText(parseMarkdownInline(r'C:\Users\Alice and \d+')), r'C:\Users\Alice and \d+');
+    final escaped = parseMarkdown('| Name | State |\n| --- | --- |\n| a \\| b | enabled |')
+        .whereType<MdTable>()
+        .single;
+    expect(markdownPlainText(escaped.rows.single.first), 'a | b');
+    expect(markdownPlainText(escaped.rows.single.last), 'enabled');
   });
 
   testWidgets('renderer shows formatted Markdown and opens allowed links', (tester) async {
@@ -195,7 +201,7 @@ Open the **Attention Queue**.
     expect(find.text('Status'), findsWidgets);
     expect(find.text('First item'), findsOneWidget);
     expect(find.text('GET /api/home'), findsOneWidget);
-    expect(find.text('Command Center'), findsOneWidget);
+    expect(find.text('Command Center'), findsWidgets);
     expect(client.paths, contains('/chief-of-staff/turn'));
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();

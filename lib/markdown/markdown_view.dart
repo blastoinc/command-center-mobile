@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../services/session_manager.dart';
 import '../theme/blasto_theme.dart';
 import 'markdown.dart';
 
@@ -187,11 +187,20 @@ class MarkdownView extends StatelessWidget {
           baseline: TextBaseline.alphabetic,
           child: GestureDetector(
             onTap: allowed ? () => _open(uri) : null,
-            child: Text(
-              markdownPlainText(children),
-              style: style.copyWith(
-                color: allowed ? colors.accent : style.color,
-                decoration: allowed ? TextDecoration.underline : TextDecoration.none,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: BlastoRadii.touch,
+                minHeight: BlastoRadii.touch,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  markdownPlainText(children),
+                  style: style.copyWith(
+                    color: allowed ? colors.accent : style.color,
+                    decoration: allowed ? TextDecoration.underline : TextDecoration.none,
+                  ),
+                ),
               ),
             ),
           ),
@@ -207,7 +216,7 @@ class MarkdownView extends StatelessWidget {
       return;
     }
     try {
-      await platform.invokeMethod<bool>('openUrl', '$uri');
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     } on MissingPluginException {
       // Widget tests have no native browser.
     } on PlatformException {

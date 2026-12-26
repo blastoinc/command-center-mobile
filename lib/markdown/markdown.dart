@@ -259,8 +259,29 @@ class _MarkdownParser {
     var body = trimmed;
     if (body.startsWith('|')) body = body.substring(1);
     if (body.endsWith('|')) body = body.substring(0, body.length - 1);
-    final cells = body.split('|').map((cell) => cell.trim()).toList();
+    final cells = _splitTableCells(body);
     return cells.isEmpty ? null : cells;
+  }
+
+  List<String> _splitTableCells(String body) {
+    final cells = <String>[];
+    final buffer = StringBuffer();
+    for (var i = 0; i < body.length; i++) {
+      if (body[i] == '\\' && i + 1 < body.length) {
+        buffer.write(body[i]);
+        buffer.write(body[i + 1]);
+        i++;
+        continue;
+      }
+      if (body[i] == '|') {
+        cells.add(buffer.toString().trim());
+        buffer.clear();
+        continue;
+      }
+      buffer.write(body[i]);
+    }
+    cells.add(buffer.toString().trim());
+    return cells;
   }
 
   List<MdAlign>? _tableAligns(String line) {
@@ -339,7 +360,7 @@ List<MdInline> parseMarkdownInline(String source) {
 
   var i = 0;
   while (i < source.length) {
-    if (source[i] == '\\' && i + 1 < source.length) {
+    if (source[i] == '\\' && i + 1 < source.length && _escapable(source[i + 1])) {
       buffer.write(source[i + 1]);
       i += 2;
       continue;
@@ -459,3 +480,5 @@ List<MdInline> parseMarkdownInline(String source) {
 }
 
 bool _word(String char) => RegExp(r'[A-Za-z0-9]').hasMatch(char);
+
+bool _escapable(String char) => r'''!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~'''.contains(char);
