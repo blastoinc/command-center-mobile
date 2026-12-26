@@ -50,6 +50,18 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
                 UserDefaults.standard.set(["system", "light", "dark"].contains(value) ? value : "system",
                     forKey: "theme_preference")
                 reply(nil)
+            case "blastoUrl":
+                reply(UserDefaults.standard.string(forKey: "blasto_url") ?? "")
+            case "saveBlastoUrl":
+                UserDefaults.standard.set(call.arguments as? String ?? "", forKey: "blasto_url")
+                reply(nil)
+            case "sharedAccounts", "syncSharedAccounts":
+                self.store(reply) { try SharedAccounts.read() }
+            case "saveSharedAccounts":
+                self.store(reply) {
+                    try SharedAccounts.save(call.arguments as? String ?? SharedAccounts.empty)
+                    return nil
+                }
             case "openUrl":
                 guard let text = call.arguments as? String, let url = URL(string: text), url.scheme == "https" else {
                     reply(false); return

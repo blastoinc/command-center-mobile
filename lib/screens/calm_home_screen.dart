@@ -7,6 +7,8 @@ import '../l10n/labels.dart';
 import '../markdown/markdown_view.dart';
 import '../models/control.dart';
 import '../models/trust.dart';
+import '../services/blasto_accounts.dart';
+import '../services/blasto_url.dart';
 import '../services/car_play_template_controller.dart';
 import '../services/car_play_voice_controller.dart';
 import '../services/control_plane_client.dart';
@@ -17,8 +19,10 @@ import '../services/session_manager.dart';
 import '../services/theme_preference.dart';
 import '../services/trust_client.dart';
 import '../theme/blasto_theme.dart';
+import 'account_sheet.dart';
 import 'app_switcher_bar.dart';
 import 'help_assistant_screen.dart';
+import 'login_screen.dart';
 import 'standards_screen.dart';
 import 'theme_sheet.dart';
 import 'trust_screen.dart';
@@ -27,20 +31,26 @@ class CalmHomeScreen extends StatefulWidget {
   final ControlPlaneClient client;
   final CoreCallbacks? callbacks;
   final ThemeController? theme;
-  const CalmHomeScreen(this.client, {this.callbacks, this.theme, super.key});
+  final BlastoUrlStore? urls;
+  final BlastoAccountStore? accounts;
+  const CalmHomeScreen(this.client, {this.callbacks, this.theme, this.urls, this.accounts, super.key});
   @override
   State<CalmHomeScreen> createState() => _CalmHomeScreenState();
 }
 
 class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObserver {
   final input = TextEditingController();
+  final url = TextEditingController();
+  late final urls = widget.urls ?? BlastoUrlStore();
+  late final accounts = widget.accounts ?? BlastoAccountStore();
+  bool addingAccount = false;
   Json? home;
   TrustClient? trust;
   int trustRevision = 0;
   bool failed = false;
+  bool connectionFailed = false;
   int sequence = 0;
   CoreSignIn? attempt;
-  bool coreOffered = false;
   bool coreBusy = false;
   String? coreStatus;
   DateTime? coreChecked;
@@ -140,18 +150,36 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     setState(() {
       home = null;
       failed = false;
+      connectionFailed = false;
     });
     refresh();
   }
 
-  Future<void> findCore() async {
-    if (coreOffered || sessions.carPlayConnected || sessions.core != null) return;
-    final now = DateTime.now();
-    final last = coreChecked;
-    if (last != null && now.difference(last) < const Duration(seconds: 30)) return;
-    coreChecked = now;
-    final found = await coreEnabled(client.origin);
-    if (mounted && found) setState(() => coreOffered = true);
+  Future<bool> applyBlastoUrl() async {
+    final typed = url.text.trim().isEmpty ? urls.prefill(current: client.origin) : url.text;
+    if (typed.trim().isEmpty) {
+      if (mounted) setState(() => coreStatus = t.coreUrlInvalid);
+      return false;
+    }
+    try {
+      final resolved = await resolveBlastoUrl(typed);
+      client.useOrigin(resolved.commandCenter);
+      final shown = displayBlastoUrl(typed);
+      url.text = shown;
+      await urls.save(shown);
+      return true;
+    } on InvalidBlastoUrl {
+      if (mounted) setState(() => coreStatus = t.coreUrlInvalid);
+      return false;
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          connectionFailed = true;
+          coreStatus = t.coreUnreachable;
+        });
+      }
+      return false;
+    }
   }
 
   /// Runs one step of Core sign-in and shows the status it returns.
@@ -177,6 +205,23 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
 
   Future<void> startCore() => runCore(() async {
     attempt = null;
+    if (!await applyBlastoUrl()) return mounted ? (coreStatus ?? t.coreFailed) : null;
+    try {
+      await client.call('/home');
+      if (mounted) resetWorkspace();
+      return null;
+    } on SessionUnavailable {
+      // No saved session. Continue with Blasto Core when the Worker offers it.
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          connectionFailed = true;
+          coreStatus = t.coreUnreachable;
+        });
+      }
+      return mounted ? t.coreUnreachable : null;
+    }
+    if (!await coreEnabled(client.origin)) throw const CoreSsoException(CoreFailure.failed, 'sso off');
     final next = CoreSignIn(client.origin, await CoreProvider.find(client.origin));
     if (!mounted || sessions.carPlayConnected) return null;
     attempt = next;
@@ -193,6 +238,19 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       final code = current.codeFrom(link);
       attempt = null;
       await client.signIn(await current.exchange(code));
+      final core = sessions.core;
+      if (core != null) {
+        final saved = urls.saved.trim();
+        var blastoUrl = client.origin.origin;
+        try {
+          if (saved.isNotEmpty) blastoUrl = normalizeBlastoUrl(saved).origin;
+        } on InvalidBlastoUrl {
+          // Keep the resolved Command Center origin.
+        }
+        await accounts.remember(core, blastoUrl);
+        sessions.accounts = accounts;
+      }
+      addingAccount = false;
       if (mounted) resetWorkspace();
       return null;
     });
@@ -232,10 +290,44 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     return lines.isEmpty ? t.review : lines.join('\n');
   }
 
+  Future<void> openAccounts() async {
+    await accounts.sync();
+    if (!mounted) return;
+    final action = await showAccountSheet(context, accounts.data);
+    if (action == null || !mounted) return;
+    if (action == 'add') {
+      setState(() {
+        addingAccount = true;
+        home = null;
+        failed = true;
+        connectionFailed = false;
+        coreStatus = null;
+      });
+      return;
+    }
+    if (action.startsWith('switch:')) {
+      await switchAccount(action.substring(7));
+      return;
+    }
+    if (action == 'signOut') await signOut();
+  }
+
+  Future<void> switchAccount(String id) async {
+    await accounts.save(accounts.data.activate(id));
+    final restored = await accounts.restoreActive(client);
+    if (restored == null) {
+      if (mounted) message(t.coreFailed);
+      return;
+    }
+    await sessions.adopt(restored);
+    addingAccount = false;
+    resetWorkspace();
+  }
+
   Future<void> signOut() async {
     final core = sessions.core;
     final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(t.coreSignOut),
+      title: Text(t.coreSignOutAccount),
       content: Text(t.coreSignOutHelp),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.cancel)),
@@ -243,10 +335,37 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       ],
     ));
     if (approved != true || !mounted || core == null || !identical(core, sessions.core)) return;
+    final current = accounts.active?.id ?? core.subject;
+    final remaining = accounts.data.remove(current);
+    await accounts.save(remaining);
+    if (remaining.active != null) {
+      await switchAccount(remaining.active!.id);
+      return;
+    }
     final done = sessions.signOut();
     resetWorkspace();
     if (await done || await openBrowser(core.logoutUrl)) return;
     if (mounted) message(t.coreSignOutFailed);
+  }
+
+  Future<void> restoreShared() async {
+    if (sessions.carPlayConnected) return;
+    sessions.accounts = accounts;
+    await accounts.sync();
+    try {
+      final existing = await platform.invokeMethod<String>('coreSession');
+      if (existing != null && existing.isNotEmpty) return;
+    } on Exception {
+      // Hosts without a saved Core session continue with the shared store.
+    }
+    if (accounts.active == null) return;
+    final restored = await accounts.restoreActive(client);
+    if (restored == null) return;
+    try {
+      await sessions.adopt(restored);
+    } on Exception {
+      // The Worker refused the saved account. The login card stays available.
+    }
   }
 
   @override
@@ -275,7 +394,15 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       }
       return null;
     });
-    refresh();
+    url.text = urls.prefill(current: client.origin);
+    if (widget.urls == null) {
+      urls.load().then((_) {
+        if (mounted && url.text.isEmpty) url.text = urls.prefill(current: client.origin);
+      });
+    }
+    restoreShared().whenComplete(() {
+      if (mounted) refresh();
+    });
   }
 
   void switcherChanged() {
@@ -305,6 +432,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     subscription.cancel();
     links?.cancel();
     input.dispose();
+    url.dispose();
     trust?.invalidate();
     WidgetsBinding.instance.removeObserver(this);
     client.switcher.removeListener(switcherChanged);
@@ -315,13 +443,21 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
   Future<void> refresh() async {
     final id = ++sequence;
     Json? result;
-    try {
-      result = await client.call('/home');
-    } on SessionUnavailable {
-      if (!mounted || id != sequence) return;
-      client.switcher.clear(suspended: client.switcher.suspended);
-    } on Exception {
-      result = null;
+    var signedOut = false;
+    var unreachable = false;
+    if (!client.hasOrigin) {
+      signedOut = true;
+    } else {
+      try {
+        result = await client.call('/home');
+      } on SessionUnavailable {
+        if (!mounted || id != sequence) return;
+        client.switcher.clear(suspended: client.switcher.suspended);
+        signedOut = true;
+      } on Exception {
+        result = null;
+        unreachable = true;
+      }
     }
     if (!mounted || id != sequence) return;
     if (home != null && (result == null ||
@@ -334,10 +470,12 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     setState(() {
       home = result;
       failed = result == null;
+      connectionFailed = unreachable;
       if (result != null) coreStatus = null;
+      if (unreachable) coreStatus = t.coreUnreachable;
     });
     if (result == null) {
-      findCore();
+      if (signedOut) coreChecked = DateTime.now();
     } else {
       if (!sessions.carPlayConnected) {
         final entitlements = result['entitlements'];
@@ -494,41 +632,45 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
   }
 
   Widget signedOut() {
-    final offered = coreOffered && sessions.core == null && !sessions.carPlayConnected;
     final status = coreStatus ?? (sessions.coreEnded ? t.coreEnded : null);
-    void retry() {
+    final showRetry = connectionFailed || status != null;
+    Future<void> retry() async {
       coreChecked = null;
-      refresh();
+      if (mounted) {
+        setState(() {
+          connectionFailed = false;
+          coreStatus = null;
+        });
+      }
+      if (!sessions.carPlayConnected && url.text.trim().isNotEmpty) {
+        if (!await applyBlastoUrl()) return;
+      }
+      await refresh();
     }
 
-    final colors = BlastoColors.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-            const BrandRule(),
-            Text('Command Center Mobile', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
-            if (offered) ...[
-              if (status != null)
-                Semantics(liveRegion: true, child: Text(status, textAlign: TextAlign.center,
-                    style: TextStyle(color: colors.dangerText))),
-              FilledButton.icon(
-                onPressed: coreBusy ? null : startCore,
-                icon: coreBusy
-                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(
-                        strokeWidth: 2, color: colors.onAccent))
-                    : const Icon(Icons.login),
-                label: Text(t.coreSignIn),
-              ),
-              Text(t.coreHint, textAlign: TextAlign.center, style: TextStyle(color: colors.muted)),
-              OutlinedButton(onPressed: coreBusy ? null : retry, child: Text(t.retry)),
-            ] else
-              FilledButton(onPressed: retry, child: Text(t.retry)),
-          ]),
-        ),
-      ),
+    if (sessions.carPlayConnected) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(t.carplayUnavailable, textAlign: TextAlign.center),
+          if (showRetry) TextButton(onPressed: retry, child: Text(t.retry)),
+        ]),
+      );
+    }
+    return LoginCard(
+      url: url,
+      status: status,
+      busy: coreBusy,
+      showRetry: showRetry,
+      onSignIn: startCore,
+      onRetry: retry,
+      onCancel: addingAccount && sessions.core != null
+          ? () => setState(() {
+                addingAccount = false;
+                failed = false;
+                refresh();
+              })
+          : null,
     );
   }
 
@@ -551,7 +693,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     final account = [
       if (appearance != null) appearance,
       if (sessions.core != null)
-        IconButton(icon: const Icon(Icons.logout), tooltip: t.coreSignOut, onPressed: signOut),
+        IconButton(icon: const Icon(Icons.account_circle_outlined), tooltip: t.coreAccounts, onPressed: openAccounts),
     ];
     AppBar bar(List<Widget> actions) => sessions.carPlayConnected
         ? AppBar(title: const Text('Command Center Mobile'), actions: actions)
@@ -567,7 +709,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     if (h == null) {
       return Scaffold(
         appBar: bar([help, ...account]),
-        body: Center(child: failed ? signedOut() : Column(mainAxisSize: MainAxisSize.min, children: [
+        body: Center(child: addingAccount || failed || !client.hasOrigin ? signedOut() : Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(width: 120, child: BrandRule()),
           const SizedBox(height: 16),
           const CircularProgressIndicator(),

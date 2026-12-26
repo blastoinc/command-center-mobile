@@ -300,6 +300,25 @@ class CoreSession {
   bool _closed = false;
   CoreSession._(this.server, this.provider);
 
+  /// Restores tokens from the shared account store after Core is found again.
+  factory CoreSession.restore({
+    required String server,
+    required CoreProvider provider,
+    required String accessToken,
+    required String idToken,
+    required String subject,
+    String? refreshToken,
+    required DateTime expires,
+  }) {
+    return CoreSession._(server, provider)
+      ..accessToken = accessToken
+      ..idToken = idToken
+      ..subject = subject
+      ..refreshToken = refreshToken
+      ..expires = expires
+      .._renewAt = expires.subtract(const Duration(minutes: 1));
+  }
+
   /// Restores a session written by [encode]. Returns null for anything else.
   static CoreSession? decode(String record) {
     final json = _object(record);

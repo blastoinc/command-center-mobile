@@ -13,7 +13,8 @@
     "version": "v1",
     "contract": "contracts/api-v1.json",
     "sessionSurfaces": ["mobile", "carplay"],
-    "originDefine": "COMMAND_CENTER_URL"
+    "originDefine": "COMMAND_CENTER_URL",
+    "origin": "The signed-out screen asks for the Blasto URL, remembers it on the device, and resolves the Command Center origin. COMMAND_CENTER_URL only pre-fills that field when the build sets it."
   },
   "app_switcher": {
     "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
@@ -42,7 +43,9 @@
     "refresh": "Single use, shared by concurrent requests",
     "signOut": {"endpoint":"end_session_endpoint","idTokenHint":true,"scope":"all Blasto apps","clears":["core","mobile","carplay"]},
     "carplay": "Requires its own provisioned session. Never uses the Core token.",
-    "withoutCore": "Provisioned sessions are unchanged"
+    "withoutCore": "Provisioned sessions are unchanged",
+    "signedOut": "Signed-out phone shows one Blasto URL field and Sign in with Blasto Core. Retry appears only after a connection or sign-in error. CarPlay never uses Core sign-in.",
+    "accounts": "Shared blasto_accounts_v1 store. A saved active account signs in on launch. The account menu switches accounts, adds another account, or signs out of the current account."
   },
   "theme": {
     "setting": "theme_preference",
@@ -114,6 +117,7 @@
     "replies": "Show Chief of Staff replies in a sheet with rendered Markdown. Keep conversation history on the same renderer."
   },
   "screens": [
+    "login screen",
     "calm home screen",
     "help assistant screen",
     "standards screen",

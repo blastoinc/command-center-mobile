@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'blasto_accounts.dart';
 import 'core_sso.dart';
 
 const platform = MethodChannel('dev.blasto.command.center/native');
@@ -24,6 +25,7 @@ class WorkspaceSession {
 }
 
 class SessionManager extends ChangeNotifier {
+  BlastoAccountStore? accounts;
   bool? _connected;
   int _generation = 0;
   CoreSession? _core;
@@ -97,6 +99,7 @@ class SessionManager extends ChangeNotifier {
       if (!identical(_core, core)) return;
       try {
         await platform.invokeMethod<void>('saveCoreSession', core.encode());
+        await accounts?.updateTokens(core);
       } on PlatformException {
         // The next renewal saves again.
       }

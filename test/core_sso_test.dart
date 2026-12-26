@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:command_center_mobile/l10n/app_localizations.dart';
 import 'package:command_center_mobile/models/control.dart';
 import 'package:command_center_mobile/screens/calm_home_screen.dart';
+import 'package:command_center_mobile/services/blasto_accounts.dart';
 import 'package:command_center_mobile/services/control_plane_client.dart';
 import 'package:command_center_mobile/services/core_callbacks.dart';
 import 'package:command_center_mobile/services/core_sso.dart';
@@ -95,6 +96,8 @@ String _part(Object value) => base64Url.encode(utf8.encode(jsonEncode(value))).r
 class _Stack extends HttpOverrides {
   final requests = <_Request>[];
   final vault = <String, String>{};
+  final savedUrl = <String, String>{};
+  final sharedAccounts = <String, String>{};
   final opened = <Uri>[];
   Json config = {...configuration};
   Json claims = {};
@@ -124,6 +127,7 @@ class _Stack extends HttpOverrides {
       '$issuer/.well-known/openid-configuration' => json(config),
       '$issuer/token' => token(),
       '$issuer/logout' => _Response(logoutStatus, ''),
+      'https://worker.example/api/health' => json({'ok': true}),
       'https://worker.example/api/home' => homeStatus == 200 && request.bearer != null
           ? json({
               'modules': {'standards': <String>[], 'bots': false, 'chief': false},
@@ -192,6 +196,14 @@ class _Stack extends HttpOverrides {
       case 'openUrl':
         opened.add(Uri.parse(call.arguments as String));
         return true;
+      case 'blastoUrl':
+        return savedUrl['value'] ?? '';
+      case 'saveBlastoUrl':
+        savedUrl['value'] = call.arguments as String;
+      case 'sharedAccounts' || 'syncSharedAccounts':
+        return sharedAccounts['value'];
+      case 'saveSharedAccounts':
+        sharedAccounts['value'] = call.arguments as String;
     }
     return null;
   }
@@ -634,6 +646,10 @@ void main() {
     addTearDown(callbacks.dispose);
     await tester.pumpWidget(app(client, callbacks, 'en'));
     await tester.pumpAndSettle();
+    expect(find.text('Blasto Command Center'), findsOneWidget);
+    expect(find.text('Blasto URL'), findsOneWidget);
+    expect(find.text('One sign-in works across all Blasto apps.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
     await tester.tap(find.text('Sign in with Blasto Core'));
     await tester.pumpAndSettle();
     expect(find.text('Continue in your browser to sign in.'), findsOneWidget);
@@ -648,7 +664,9 @@ void main() {
     expect(find.text('All clear'), findsOneWidget);
     expect(stack.vault.keys, ['coreSession']);
 
-    await tester.tap(find.byTooltip('Sign out of all Blasto apps'));
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
@@ -658,6 +676,7 @@ void main() {
     expect(stack.vault, isEmpty);
     expect(find.text('All clear'), findsNothing);
     expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -671,12 +690,32 @@ void main() {
     stack.logoutStatus = 500;
     await tester.pumpWidget(app(client, callbacks, 'es'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Cerrar sesión en todas las aplicaciones de Blasto'));
+    await tester.tap(find.byTooltip('Cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(stack.opened.single, core.logoutUrl);
     expect(find.text('Iniciar sesión con Blasto Core'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a shared account opens without asking for the Blasto URL again', (tester) async {
+    final core = await stack.signIn();
+    stack.sharedAccounts['value'] = BlastoAccounts(
+      activeAccountId: core.subject,
+      accounts: [BlastoAccount.fromSession(core, 'https://worker.example')],
+    ).encode();
+    stack.opened.clear();
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('All clear'), findsOneWidget);
+    expect(find.text('Sign in with Blasto Core'), findsNothing);
+    expect(find.byTooltip('Account'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -686,13 +725,17 @@ void main() {
     addTearDown(callbacks.dispose);
     await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
     await tester.pumpAndSettle();
+    expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    await tester.tap(find.text('Sign in with Blasto Core'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unable to sign in with Blasto Core. Please try again.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('Sign in with Blasto Core'), findsNothing);
     stack.vault['session'] = 'phone';
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('All clear'), findsOneWidget);
-    expect(find.byTooltip('Sign out of all Blasto apps'), findsNothing);
+    expect(find.byTooltip('Account'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

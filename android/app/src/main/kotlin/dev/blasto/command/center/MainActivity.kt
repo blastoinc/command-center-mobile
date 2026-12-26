@@ -40,6 +40,17 @@ class MainActivity : FlutterActivity() {
                 "themePreference" -> reply.success(workspace().getString("theme_preference", "system"))
                 "saveThemePreference" -> save(reply, workspace().edit()
                     .putString("theme_preference", call.arguments as? String ?: "system"))
+                "blastoUrl" -> reply.success(workspace().getString("blasto_url", "") ?: "")
+                "saveBlastoUrl" -> save(reply, workspace().edit()
+                    .putString("blasto_url", call.arguments as? String ?: ""))
+                "sharedAccounts" -> reply.success(BlastoAccountsStore.read(this))
+                "syncSharedAccounts" -> reply.success(BlastoAccountsSync.sync(this))
+                "saveSharedAccounts" -> {
+                    val json = call.arguments as? String ?: ""
+                    BlastoAccountsStore.write(this, json)
+                    BlastoAccountsSync.push(this, BlastoAccountsStore.read(this))
+                    reply.success(null)
+                }
                 "openUrl" -> reply.success(openUrl(call.arguments as? String))
                 "isCarplayConnected" -> reply.success(false)
                 "speak" -> speak(call.arguments as? String, reply)
