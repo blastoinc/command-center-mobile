@@ -1,5 +1,3 @@
-/// Shared Markdown document model, parser and helpers for Command Center Mobile.
-
 enum MdAlign { left, center, right }
 
 sealed class MdBlock {}
