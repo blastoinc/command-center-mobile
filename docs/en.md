@@ -8,7 +8,7 @@ Open the item and read the bot's objective or blocker. Choose Approve or Reject.
 
 ## Continue at your desk
 
-Choose Queue that for my desk on an item to save it for later. To review a standard, tap the product, expand the standard and choose Continue on Desktop/Web. Resume your review in Command Center or Command Center Web.
+Choose Queue that for my desk on an item to save it for later. To review a standard, tap the product and expand it. You will see who it applies to and the rules as plain sentences. Choose Continue on Desktop/Web to edit it in Command Center or Command Center Web.
 
 ## Ask the Chief of Staff
 
@@ -36,16 +36,12 @@ Your workspace, permissions and assigned products, stores and teams determine wh
 
 ## Use Trust & Guardrails
 
-When Core supports these tools, open Trust & Guardrails and choose a section from the top menu. In Pending approvals, check the risk, requester, surface, reason and redacted preview before tapping Approve or Deny. The decision is final.
+When Core supports these tools, open Trust & Guardrails. In Pending approvals, check the risk, who asked, where it came from, the reason and the preview before tapping Approve or Deny. The decision is final.
 
-In Hard limits and usage, choose your user, a bot or the tenant. Load the current limits before editing. Replace limits saves both UTC periods. A blank field removes that limit and zero freezes the scope. Watch for alerts at 75% and 90% and a freeze at 100%.
-
-In Audit trail, set filters and tap Search. Save the matching results as JSON or CSV. Tap Undo on a reversible event to request its inverse from Core.
-
-In Connector access, choose only the permissions the task needs. Enter the bot, task and duration, then issue the lease. Select a subset of its permissions to verify them. You can revoke by ID. Tokens stay in memory. Use Redact JSON to check what Core hides.
+Limits, history, temporary permissions, previews and automatic pauses live in Blasto Core. Choose Open in Blasto Core when that link is available.
 
 ## Stop and recover
 
-In Emergency stop, choose a scope and enter the target ID if requested. Pause All stops work immediately for that scope. On CarPlay, tap Pause All beside the intended target. Only outgoing messages can receive spoken approval in Trust & Guardrails. Review other requests on your phone after you park.
+In Emergency stop, choose who it applies to and enter the name if requested. Pause All stops work immediately. On CarPlay, tap Pause All beside the intended target. Only outgoing messages can receive spoken approval in Trust & Guardrails. Review other requests on your phone after you park.
 
-Simulate remediation previews the decision and expected effects without applying changes. You can also open it from an attention item with a standard violation. Check Circuit breakers for Pulse and Vibe alerts. Resolve the cause, enter a reason and reset each open rule. In Emergency stop, resume each applicable stop with a reason. Resume does not restore cancelled jobs, approvals or leases.
+To resume, enter a reason for each active stop. Resume does not restore cancelled jobs or approvals.

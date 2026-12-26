@@ -38,7 +38,6 @@
   "close": "Cerrar",
   "review": "Revisar el impacto",
   "history": "Conversación",
-  "audit": "Historial de auditoría",
   "inspect": "Inspeccionar",
   "create": "Crear borrador",
   "edit": "Editar como borrador",
@@ -63,19 +62,130 @@
   "name": "Nombre",
   "description": "Descripción",
   "severity": "Gravedad",
-  "scope": "Ámbito",
+  "appliesTo": "Se aplica a",
+  "appliesToAll": "Todos",
+  "appliesToTargets": "{kind}: {ids}",
+  "@appliesToTargets": {
+    "placeholders": {
+      "kind": {},
+      "ids": {}
+    }
+  },
   "global": "Global",
   "store": "Tienda",
   "team": "Equipo",
   "region": "Región",
   "environment": "Entorno",
-  "tenantGroup": "Grupo de organizaciones",
-  "targets": "Identificadores de destino separados por comas",
+  "tenantGroup": "Grupo del espacio de trabajo",
   "conditions": "Condiciones",
-  "advanced": "Condiciones compuestas (JSON)",
-  "field": "Ruta del campo",
-  "op": "Operador",
-  "value": "Valor (JSON)",
+  "standardEq": "{field} es {value}",
+  "@standardEq": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardNeq": "{field} no es {value}",
+  "@standardNeq": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardGt": "{field} es mayor que {value}",
+  "@standardGt": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardGte": "{field} es como mínimo {value}",
+  "@standardGte": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardLt": "{field} es menor que {value}",
+  "@standardLt": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardLte": "{field} es como máximo {value}",
+  "@standardLte": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardIn": "{field} es uno de {value}",
+  "@standardIn": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardNotIn": "{field} no es uno de {value}",
+  "@standardNotIn": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardContains": "{field} contiene {value}",
+  "@standardContains": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardRange": "{field} está entre {low} y {high}",
+  "@standardRange": {
+    "placeholders": {
+      "field": {},
+      "low": {},
+      "high": {}
+    }
+  },
+  "standardRegex": "{field} coincide con {value}",
+  "@standardRegex": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardExists": "{field} está presente",
+  "@standardExists": {
+    "placeholders": {
+      "field": {}
+    }
+  },
+  "standardMissing": "{field} no está presente",
+  "@standardMissing": {
+    "placeholders": {
+      "field": {}
+    }
+  },
+  "standardAll": "Todas estas: {items}",
+  "@standardAll": {
+    "placeholders": {
+      "items": {}
+    }
+  },
+  "standardAny": "Alguna de estas: {items}",
+  "@standardAny": {
+    "placeholders": {
+      "items": {}
+    }
+  },
+  "standardNot": "No: {item}",
+  "@standardNot": {
+    "placeholders": {
+      "item": {}
+    }
+  },
   "mode": "Aplicación",
   "preset": "Usar ejemplo",
   "changes": "Versiones y cambios",
@@ -111,12 +221,6 @@
   "pulse": "Pulse",
   "preview": "Vista previa local",
   "selectAll": "Revisar aprobaciones",
-  "matchAll": "Cumplir todas",
-  "matchAny": "Cumplir alguna",
-  "negate": "Excluir",
-  "add": "Añadir condición",
-  "remove": "Quitar",
-  "simple": "Condición individual",
   "batch": "Revisar aprobaciones",
   "remaining": "Pendientes",
   "trustTitle": "Confianza y controles",
@@ -125,90 +229,44 @@
   "userScope": "Mi usuario",
   "orgScope": "Organización",
   "botScope": "Bot",
-  "tenantScope": "Inquilino",
-  "targetId": "ID de destino",
+  "targetId": "Nombre",
   "reviewMessage": "Revisar mensaje saliente",
   "noMessages": "No hay mensajes que pueda aprobar por voz.",
   "approvalsTitle": "Aprobaciones pendientes",
   "deny": "Denegar",
-  "redactedPreview": "Vista previa con datos ocultos",
+  "redactedPreview": "Vista previa",
   "readRisk": "Lectura",
   "writeRisk": "Cambio reversible",
   "highRisk": "Riesgo alto",
-  "riskTier": "Nivel de riesgo",
-  "actorLabel": "Responsable",
-  "surfaceLabel": "Interfaz",
+  "riskTier": "Riesgo",
+  "actorLabel": "Solicitado por",
+  "surfaceLabel": "Dónde",
   "actionLabel": "Acción",
-  "capsTitle": "Límites y consumo",
-  "daily": "Diario",
-  "monthly": "Mensual",
-  "spendUsd": "Gasto (USD)",
-  "tokens": "Tokens",
-  "toolCalls": "Llamadas a herramientas",
-  "outboundActions": "Acciones externas",
-  "botId": "ID del bot",
-  "loadCaps": "Cargar límites",
-  "saveCaps": "Reemplazar límites",
-  "capsHelp": "Deje el campo vacío para no fijar un límite. El cero bloquea el ámbito. Los períodos se calculan en UTC.",
-  "usageTitle": "Consumo actual",
-  "frozen": "Bloqueado (100 %)",
-  "unlimited": "Sin límite",
-  "search": "Buscar",
-  "filters": "Filtros",
-  "exportJson": "Guardar JSON",
-  "exportCsv": "Guardar CSV",
-  "auditFrom": "Desde",
-  "auditTo": "Hasta",
-  "allValues": "Todos",
-  "connectorsTitle": "Acceso a conectores",
-  "redactionOn": "Core permite ocultar secretos",
-  "redactionOff": "No se pueden ocultar secretos",
-  "redact": "Ocultar secretos en JSON",
-  "leaseHelp": "Seleccione permisos concretos. Los tokens temporales se conservan en memoria durante esta sesión. Solo los propietarios pueden emitirlos.",
-  "taskId": "ID de tarea",
-  "storeId": "ID de tienda (opcional)",
-  "orgId": "ID de organización (opcional)",
-  "ttl": "Duración en segundos (de 1 a 900)",
-  "issueLease": "Emitir permiso temporal",
-  "verifyLease": "Verificar permisos",
-  "revokeLease": "Revocar permiso temporal",
-  "leaseId": "ID del permiso temporal",
-  "leaseValid": "Permiso temporal verificado",
-  "stopHelp": "La pausa detiene los trabajos y cancela las aprobaciones pendientes y los permisos temporales. Al reanudar, no se restauran.",
+  "stopHelp": "La pausa detiene el trabajo y cancela las aprobaciones pendientes. Al reanudar, no se restauran.",
   "activeStops": "Paradas activas",
-  "dryRun": "Simular corrección",
-  "dryHelp": "Solo se muestra una vista previa. Core evalúa la acción sin ejecutarla.",
-  "payload": "Datos de la solicitud (JSON)",
-  "effects": "Efectos previstos",
   "allowed": "Permitido",
   "denied": "Denegado",
-  "breakersTitle": "Disyuntores",
-  "breakerOpen": "Abierto",
-  "breakerClosed": "Cerrado",
-  "invariant": "Invariante",
-  "resetBreaker": "Restablecer",
-  "breakerHelp": "Restablezca todas las reglas abiertas del bot y luego reanude su actividad por separado.",
-  "alerts": "Alertas",
-  "seconds": "segundos",
   "refreshTrust": "Actualizar",
+  "openCore": "Abrir en Blasto Core",
+  "coreTrustHelp": "Los límites, el historial, los permisos temporales, las vistas previas y las pausas automáticas están en Blasto Core.",
   "invalidRequest": "Compruebe los campos obligatorios y sus valores.",
   "unauthorized": "Vuelva a iniciar sesión para continuar.",
   "forbidden": "Compruebe sus permisos y la autenticación multifactor.",
   "carplayForbidden": "Revise esta acción cuando se estacione.",
-  "invalidLease": "El permiso temporal no es válido o ha vencido.",
+  "invalidLease": "Este permiso temporal no es válido o ha vencido.",
   "notFound": "Este registro no está disponible.",
   "approvalRequired": "Revise la aprobación pendiente.",
   "approvalInvalid": "Esta aprobación ya no es válida.",
   "blockedPaused": "Hay una parada de emergencia activa.",
-  "blockedBreaker": "Hay un disyuntor abierto.",
+  "blockedBreaker": "El trabajo está en pausa automática.",
   "undoUnavailable": "No se puede deshacer este cambio.",
   "capExceeded": "Se superó un límite o falta un límite de consumo obligatorio.",
   "mobileSurface": "Móvil",
   "desktopSurface": "Escritorio",
   "carplaySurface": "CarPlay",
-  "apiSurface": "API",
+  "apiSurface": "Servicio",
   "webSurface": "Web",
-  "workerSurface": "Worker",
+  "workerSurface": "Segundo plano",
   "coreSignIn": "Iniciar sesión con Blasto Core",
   "coreHint": "Un solo inicio de sesión sirve para todas las aplicaciones de Blasto.",
   "coreContinue": "Continúe en el navegador para iniciar sesión.",

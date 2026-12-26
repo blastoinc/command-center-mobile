@@ -6,7 +6,7 @@ Use separate mobile and carplay sessions on the shared client. Fail closed on Ca
 
 For Core sign-in, follow the `sso` block in the service spec and contract. Keep the OIDC client in `lib/services/core_sso.dart` with PKCE S256, the system browser and `blasto-command-center://auth/callback`. Never use the Core token for CarPlay. Sign-out must end the Core session and clear every stored session. Keep provisioned sessions working without Core.
 
-For Trust & Guardrails, maintain the optional Core feature map separately from the Worker route list. Follow the Core v1 and CarPlay restrictions in AGENTS.md. Keep simulation free of execution and use only Core's redacted previews. Preserve localized errors and discard scoped state on access changes.
+For Trust & Guardrails, maintain the optional Core feature map separately from the Worker route list. Follow the Core v1 and CarPlay restrictions in AGENTS.md. Phone Trust keeps approvals and emergency stop, and links other Trust tools to Blasto Core. Use only Core's redacted previews. Preserve localized errors and discard scoped state on access changes.
 
 Follow the `compiled-only-distribution` invariant in [spec/service.blastospec](spec/service.blastospec) for every customer release.
 

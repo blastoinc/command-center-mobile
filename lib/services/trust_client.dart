@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart' show setEquals;
 
 import '../models/control.dart';
@@ -7,21 +5,11 @@ import '../models/trust.dart';
 import 'control_plane_client.dart';
 import 'session_manager.dart';
 
-class LeaseGrant {
-  final Lease lease;
-  final String _token;
-  final Context _task;
-  LeaseGrant._(this.lease, this._token, this._task);
-}
-
 class TrustClient {
   final ControlPlaneClient _client;
   final WorkspaceSession _session;
   final TrustFeatures features;
   bool _active = true;
-  final _grants = <String, LeaseGrant>{};
-  Iterable<LeaseGrant> get grants => _grants.values;
-  void clearGrants() => _grants.clear();
 
   TrustClient._(this._client, this._session, this.features);
 
@@ -40,7 +28,6 @@ class TrustClient {
 
   void invalidate() {
     _active = false;
-    clearGrants();
   }
 
   bool get active => _active && _session.generation == _client.sessions.generation;
@@ -92,107 +79,6 @@ class TrustClient {
     return true;
   }
 
-  Future<List<Policy>> policies() async {
-    _check('hard_caps');
-    return rows((await _send('/caps'))['policies']).map(readPolicy).toList();
-  }
-
-  Future<void> setCaps(String scope, String bot, Metrics daily, Metrics monthly) async {
-    _check('hard_caps');
-    if (!['user', 'bot', 'tenant'].contains(scope) || (scope == 'bot' && bot.isEmpty)) {
-      throw const TrustFailure('invalid_request');
-    }
-    await _send('/caps', method: 'PUT', body: {
-      'scope': scope,
-      if (scope == 'bot') 'bot_id': bot,
-      'daily': metricValues(daily),
-      'monthly': metricValues(monthly),
-    });
-  }
-
-  Future<Usage> usage(String bot) async {
-    _check('hard_caps');
-    final query = bot.isEmpty ? '' : '?bot_id=${Uri.encodeQueryComponent(bot)}';
-    return readUsage(await _send('/usage$query'));
-  }
-
-  String _auditPath(Map<String, String> filters, [String? format]) {
-    _check('audit');
-    final query = Uri(queryParameters: {
-      for (final key in ['q', 'actor', 'bot', 'tenant', 'action', 'risk_tier', 'surface', 'from', 'to', 'limit'])
-        if (filters[key]?.isNotEmpty == true) key: filters[key]!,
-      if (format != null) 'format': format,
-    }).query;
-    final path = format == null ? '/audit' : '/audit/export';
-    return query.isEmpty ? path : '$path?$query';
-  }
-
-  Future<List<Audit>> audit(Map<String, String> filters) async =>
-      rows((await _send(_auditPath(filters)))['entries']).map(readAudit).toList();
-
-  Future<String> export(Map<String, String> filters, {required bool csv}) async {
-    final path = _auditPath(filters, csv ? 'csv' : 'json');
-    if (!csv) return jsonEncode((await _send(path))['entries']);
-    final data = await _client.trustRequest(_session, 'GET', path, csv: true);
-    if (!active) throw SessionUnavailable();
-    return data as String;
-  }
-
-  Future<void> undo(Audit entry) async {
-    _check('audit');
-    _check('undo');
-    if (!canUndo(entry)) throw const TrustFailure('undo_unavailable');
-    await _send('/audit/${_id(entry.id)}/undo', body: {'surface': surface});
-  }
-
-  Future<Object?> redact(Object? value) async {
-    _check('secret_redaction');
-    return (await _send('/redact', body: {'value': value}))['value'];
-  }
-
-  Wire _task(Context context, List<String> scopes) {
-    _check('scoped_leases');
-    if (context.bot_id?.isNotEmpty != true ||
-        context.task_id?.isNotEmpty != true ||
-        scopes.isEmpty ||
-        scopes.any((s) => !RegExp(r'^[a-z_]+:[a-z_]+$').hasMatch(s))) {
-      throw const TrustFailure('invalid_request');
-    }
-    return {
-      'bot_id': context.bot_id,
-      'task_id': context.task_id,
-      'surface': surface,
-      if (context.store_id != null) 'store_id': context.store_id,
-      if (context.org_id != null) 'org_id': context.org_id,
-      'scopes': scopes,
-    };
-  }
-
-  Future<LeaseGrant> issue(Context context, List<String> scopes, int ttl) async {
-    if (ttl < 1 || ttl > 900) throw const TrustFailure('invalid_request');
-    final result = await _send('/leases', body: {..._task(context, scopes), 'ttl_seconds': ttl});
-    final grant = LeaseGrant._(readLease(result['lease']), result['lease_token'], context);
-    _grants[grant.lease.id] = grant;
-    return grant;
-  }
-
-  Future<void> verify(LeaseGrant grant, List<String> scopes) async {
-    if (_grants[grant.lease.id] != grant || !scopes.every(grant.lease.scopes.contains)) {
-      throw const TrustFailure('invalid_lease');
-    }
-    final result = await _send('/leases/verify', body: {
-      ..._task(grant._task, scopes),
-      'lease_token': grant._token,
-    });
-    if (result['valid'] != true) throw const TrustFailure('invalid_lease');
-  }
-
-  Future<void> revoke(String id) async {
-    _check('scoped_leases');
-    await _send('/leases/${_id(id)}/revoke', body: {'surface': surface});
-    _grants.remove(id);
-  }
-
   Future<List<Stop>> stops() async {
     _check('kill_switch');
     return rows((await _send('/kill-switch'))['stops']).map(readStop).toList();
@@ -221,30 +107,5 @@ class TrustClient {
       ..._stop(stop.scope, stop.scope_id),
       'reason': _reason(reason),
     });
-  }
-
-  Future<Decision> simulate(String action, Wire payload, {String? bot}) async {
-    _check('dry_run');
-    return readDecision(await _send('/dry-run', body: {
-      'action': action,
-      'payload': payload,
-      'surface': surface,
-      if (bot != null && bot.isNotEmpty) 'bot_id': bot,
-    }));
-  }
-
-  Future<({List<Rule> rules, List<BreakerAlert> alerts})> breakers() async {
-    _check('circuit_breakers');
-    final result = await _send('/breakers');
-    final alerts = rows(result['alerts']).map(readAlert);
-    return (
-      rules: rows(result['rules']).map(readRule).toList(),
-      alerts: {for (final alert in alerts) alert.id: alert}.values.toList(),
-    );
-  }
-
-  Future<void> reset(Rule rule, String reason) async {
-    _check('circuit_breakers');
-    await _send('/breakers/${_id(rule.id)}/reset', body: {'reason': _reason(reason), 'surface': surface});
   }
 }

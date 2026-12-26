@@ -225,11 +225,14 @@ void main() {
   };
   const stop = {'id': 'stop', 'scope': 'user', 'scope_id': 'self'};
 
-  Future<TrustClient> discover({bool driving = false, Wire features = flags}) async {
+  Future<TrustClient?> discoverOrNull({bool driving = false, Wire features = flags}) async {
     sessions.setCarPlayConnected(driving);
     transport.capabilities = {'trust_guardrails': features};
-    return (await TrustClient.discover(client))!;
+    return TrustClient.discover(client);
   }
+
+  Future<TrustClient> discover({bool driving = false, Wire features = flags}) async =>
+      (await discoverOrNull(driving: driving, features: features))!;
 
   test('legacy, partial and future discovery never imply support', () => withTransport(() async {
     expect(await TrustClient.discover(client), isNull);
@@ -241,7 +244,10 @@ void main() {
       transport.capabilities = {'trust_guardrails': block};
       expect(await TrustClient.discover(client), isNull);
     }
-    final api = await discover(features: {'api_version': 'v1', 'base': '/api/trust', 'audit': true});
+    expect(await discoverOrNull(features: {'api_version': 'v1', 'base': '/api/trust', 'audit': true}), isNull);
+    final api = await discover(features: {
+      'api_version': 'v1', 'base': '/api/trust', 'kill_switch': true,
+    });
     await expectLater(api.approvals(), throwsA(isA<TrustFailure>()));
     expect(transport.requests.every((r) => r.path == '/api/capabilities'), isTrue);
   }));
@@ -329,105 +335,13 @@ void main() {
     expect(transport.requests, hasLength(5));
   }));
 
-  test('caps keep zeroes, exact bot IDs, alerts and unlimited omissions', () => withTransport(() async {
+  test('resume requires a reason and stays on the phone', () => withTransport(() async {
     final api = await discover();
-    for (final input in ['-1', '0.1', '9007199254740992']) {
-      expect(() => parseLimit('tokens', input), throwsA(isA<TrustFailure>()));
-    }
-    expect(() => parseLimit('spend_usd', '0.0000001'), throwsA(isA<TrustFailure>()));
-    final daily = readMetrics({'tokens': 0, 'spend_usd': parseLimit('spend_usd', '0,000001')});
-    await api.setCaps('bot', 'a&b', daily, readMetrics({}));
-    expect(transport.requests.last.method, 'PUT');
-    expect(transport.requests.last.body, {
-      'scope': 'bot', 'bot_id': 'a&b', 'daily': {'tokens': 0, 'spend_usd': 0.000001}, 'monthly': {},
-    });
-    transport.response = {'alerts': [
-      for (final threshold in [75, 90]) {
-        'threshold': threshold, 'used': 100, 'limit': 100, 'remaining': 0, 'metric': 'tool_calls',
-        'scope': 'user', 'period': 'monthly', 'date': '2026-12',
-      },
-    ], 'frozen': true};
-    final usage = await api.usage('a&b');
-    expect(transport.requests.last.url.queryParameters, {'bot_id': 'a&b'});
-    expect(usage.alerts.map((h) => h.threshold), [75, 90]);
-    expect(usage.frozen, isTrue);
-  }));
-
-  test('filtered audit exports match the search and only reversible hooks can undo', () => withTransport(() async {
-    final api = await discover();
-    const entry = {
-      'id': 'job/1', 'at': '2026-12-22T00:00:00Z', 'actor': 'operator', 'tenant': 'a',
-      'action': 'jobs.submit', 'risk_tier': 'write_reversible', 'decision': 'allow',
-      'undo': {'type': 'stop'},
-    };
-    transport.response = {'entries': [entry]};
-    const filters = {'q': 'a&b', 'actor': 'operator', 'from': '2026-12-01T00:00:00Z'};
-    final item = (await api.audit(filters)).single;
-    expect(transport.requests.last.url.queryParameters, filters);
-    expect(jsonDecode(await api.export(filters, csv: false)), [entry]);
-    expect(transport.requests.last.url.queryParameters, {...filters, 'format': 'json'});
-    expect(await api.export(filters, csv: true), 'id,at');
-    expect(transport.requests.last.url.queryParameters, {...filters, 'format': 'csv'});
-    expect(canUndo(readAudit({...entry, 'risk_tier': 'high_risk'})), isFalse);
-    expect(canUndo(readAudit({...entry, 'undo': null})), isFalse);
-    await api.undo(item);
-    expect(transport.requests.last.url.pathSegments, ['api', 'trust', 'audit', 'job/1', 'undo']);
-    expect(transport.requests.last.body, {'surface': 'mobile'});
-  }));
-
-  test('leases verify exact context, reject wildcard or expanded grants, and revoke by ID', () => withTransport(() async {
-    final api = await discover();
-    const task = {'bot_id': 'a', 'task_id': 'b', 'org_id': 'c', 'surface': 'mobile'};
-    final context = readContext(task);
-    await expectLater(api.issue(context, ['email:*'], 10), throwsA(isA<TrustFailure>()));
-    await expectLater(api.issue(context, ['email:read'], 901), throwsA(isA<TrustFailure>()));
-    final issued = UniqueKey().toString();
-    transport.response = {
-      'lease': {...task, 'id': 'lease', 'user': 'owner', 'scopes': ['email:read'],
-        'expires_at': 123.5, 'revoked': false},
-      'lease_token': issued,
-    };
-    final grant = await api.issue(context, ['email:read'], 300);
-    expect(grant.lease.expires_at.millisecondsSinceEpoch, 123500);
-    expect(transport.requests.last.body, {...task, 'scopes': ['email:read'], 'ttl_seconds': 300});
-    await expectLater(api.verify(grant, ['email:send']), throwsA(isA<TrustFailure>()));
-    transport.response = {'valid': true};
-    await api.verify(grant, ['email:read']);
-    expect(transport.requests.last.body, {...task, 'scopes': ['email:read'], 'lease_token': issued});
-    await api.revoke('lease');
-    expect(transport.requests.last.path, '/api/trust/leases/lease/revoke');
-    expect(transport.requests.any((r) => r.url.toString().contains(issued)), isFalse);
-    transport.response = {'value': '[redacted]'};
-    expect(await api.redact({}), '[redacted]');
-  }));
-
-  test('simulation never commits, alerts deduplicate, reset and resume are separate', () => withTransport(() async {
-    final api = await discover();
-    transport.response = {
-      'action': 'standards.remediate', 'decision': 'deny', 'risk_tier': 'future', 'code': 'paused',
-    };
-    final d = await api.simulate('standards.remediate', {}, bot: 'b');
-    expect(d.risk_tier, 'future');
-    expect(d.code, 'paused');
-    expect(transport.requests.last.body, {
-      'action': 'standards.remediate', 'bot_id': 'b', 'payload': {}, 'surface': 'mobile',
-    });
-    const rule = {'bot_id': 'b', 'service': 'jobs', 'signal': 'error'};
-    const alert = {...rule, 'id': 'a', 'rule_id': 'r', 'at': '2026-12-22T00:00:00Z', 'source': 'pulse'};
-    transport.response = {
-      'rules': [{...rule, 'id': 'r', 'threshold': 3, 'window_seconds': 60, 'open': true}],
-      'alerts': [alert, alert],
-    };
-    final result = await api.breakers();
-    expect(result.alerts.single.source, 'pulse');
-    await expectLater(api.reset(result.rules.single, ' '), throwsA(isA<TrustFailure>()));
-    await api.reset(result.rules.single, 'fixed');
     await expectLater(api.resume(readStop(stop), ''), throwsA(isA<TrustFailure>()));
     await api.resume(readStop(stop), 'fixed');
     expect(transport.requests.last.body, {'scope': 'user', 'reason': 'fixed', 'surface': 'mobile'});
     expect(transport.requests.map((r) => r.path), [
-      '/api/capabilities', '/api/trust/dry-run', '/api/trust/breakers',
-      '/api/trust/breakers/r/reset', '/api/trust/kill-switch/resume',
+      '/api/capabilities', '/api/trust/kill-switch/resume',
     ]);
   }));
 
@@ -446,9 +360,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Riesgo alto'), findsOneWidget);
     expect(find.textContaining('[redacted]'), findsOneWidget);
+    expect(find.text('Emitir permiso temporal'), findsNothing);
+    expect(find.text('Simular corrección'), findsNothing);
+    expect(find.text('Disyuntores'), findsNothing);
     await tester.tap(find.text('Denegar'));
     await tester.pumpAndSettle();
     expect(transport.requests.where((r) => r.method == 'POST').single.path, endsWith('/deny'));
+    await tester.pumpWidget(const SizedBox());
+  }));
+
+  testWidgets('Trust keeps approvals and emergency stop, and can open Core', (tester) => withTransport(() async {
+    final api = await discover();
+    transport.response = {'approvals': [message], 'stops': [stop]};
+    Uri? opened;
+    await tester.pumpWidget(MaterialApp(
+      theme: blastoTheme(Brightness.light),
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: TrustScreen(api, coreUrl: Uri.parse('https://core.example'), openCore: (url) async {
+        opened = url;
+        return true;
+      }),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Pending approvals'), findsOneWidget);
+    expect(find.text('Emergency stop'), findsOneWidget);
+    expect(find.text('Issue lease'), findsNothing);
+    expect(find.text('Simulate remediation'), findsNothing);
+    expect(find.text('Circuit breakers'), findsNothing);
+    expect(find.text('Audit trail'), findsNothing);
+    expect(find.text('Hard limits and usage'), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-core')));
+    await tester.pumpAndSettle();
+    expect(opened, Uri.parse('https://core.example'));
     await tester.pumpWidget(const SizedBox());
   }));
 }

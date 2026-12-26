@@ -70,15 +70,9 @@
     "features": {
       "risk_tiers": ["read", "write_reversible", "high_risk"],
       "approvals": ["GET /approvals", "POST /approvals/:id/approve", "POST /approvals/:id/deny"],
-      "hard_caps": ["GET /caps", "PUT /caps", "GET /usage"],
-      "audit": ["GET /audit", "GET /audit/export"],
-      "undo": ["POST /audit/:id/undo"],
-      "scoped_leases": ["POST /leases", "POST /leases/verify", "POST /leases/:id/revoke"],
-      "secret_redaction": ["POST /redact"],
-      "kill_switch": ["GET /kill-switch", "POST /kill-switch/pause", "POST /kill-switch/resume"],
-      "dry_run": ["POST /dry-run"],
-      "circuit_breakers": ["GET /breakers", "POST /breakers/:id/reset"]
+      "kill_switch": ["GET /kill-switch", "POST /kill-switch/pause", "POST /kill-switch/resume"]
     },
+    "ui": "Phone Trust shows pending approvals and emergency stop. Limits, history, temporary permissions, previews and automatic pauses open in Blasto Core.",
     "carplay": {
       "boundSessionRequired": true,
       "spoken_carplay": ["message.send"],
@@ -110,8 +104,16 @@
     "scope":["global","store","team","region","environment","tenant_group"],
     "severity":["info","warn","error","critical"],"enforcement_mode":["advisory","warn","enforce"],
     "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
-    "groups":["all","any","not"]
+    "groups":["all","any","not"],
+    "ui": "Phone standards show name, description, applies to, drift and rules as plain sentences. Editing stays on Command Center or Command Center Web."
   },
+  "screens": [
+    "calm home screen",
+    "help assistant screen",
+    "standards screen",
+    "trust screen",
+    "theme sheet"
+  ],
   "invariants": [
     {
       "id": "compiled-only-distribution",

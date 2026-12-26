@@ -38,7 +38,6 @@
   "close": "Close",
   "review": "Review impact",
   "history": "Conversation",
-  "audit": "Audit trail",
   "inspect": "Inspect",
   "create": "Create draft",
   "edit": "Edit as draft",
@@ -63,19 +62,130 @@
   "name": "Name",
   "description": "Description",
   "severity": "Severity",
-  "scope": "Scope",
+  "appliesTo": "Applies to",
+  "appliesToAll": "Everyone",
+  "appliesToTargets": "{kind}: {ids}",
+  "@appliesToTargets": {
+    "placeholders": {
+      "kind": {},
+      "ids": {}
+    }
+  },
   "global": "Global",
   "store": "Store",
   "team": "Team",
   "region": "Region",
   "environment": "Environment",
-  "tenantGroup": "Tenant group",
-  "targets": "Target IDs, comma separated",
+  "tenantGroup": "Workspace group",
   "conditions": "Conditions",
-  "advanced": "Compound conditions (JSON)",
-  "field": "Field path",
-  "op": "Operator",
-  "value": "Value (JSON)",
+  "standardEq": "{field} is {value}",
+  "@standardEq": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardNeq": "{field} is not {value}",
+  "@standardNeq": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardGt": "{field} is greater than {value}",
+  "@standardGt": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardGte": "{field} is at least {value}",
+  "@standardGte": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardLt": "{field} is less than {value}",
+  "@standardLt": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardLte": "{field} is at most {value}",
+  "@standardLte": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardIn": "{field} is one of {value}",
+  "@standardIn": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardNotIn": "{field} is not one of {value}",
+  "@standardNotIn": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardContains": "{field} contains {value}",
+  "@standardContains": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardRange": "{field} is between {low} and {high}",
+  "@standardRange": {
+    "placeholders": {
+      "field": {},
+      "low": {},
+      "high": {}
+    }
+  },
+  "standardRegex": "{field} matches {value}",
+  "@standardRegex": {
+    "placeholders": {
+      "field": {},
+      "value": {}
+    }
+  },
+  "standardExists": "{field} is present",
+  "@standardExists": {
+    "placeholders": {
+      "field": {}
+    }
+  },
+  "standardMissing": "{field} is missing",
+  "@standardMissing": {
+    "placeholders": {
+      "field": {}
+    }
+  },
+  "standardAll": "All of these: {items}",
+  "@standardAll": {
+    "placeholders": {
+      "items": {}
+    }
+  },
+  "standardAny": "Any of these: {items}",
+  "@standardAny": {
+    "placeholders": {
+      "items": {}
+    }
+  },
+  "standardNot": "Not: {item}",
+  "@standardNot": {
+    "placeholders": {
+      "item": {}
+    }
+  },
   "mode": "Enforcement",
   "preset": "Use example",
   "changes": "Versions and changes",
@@ -111,12 +221,6 @@
   "pulse": "Pulse",
   "preview": "Local preview",
   "selectAll": "Review approvals",
-  "matchAll": "Match all",
-  "matchAny": "Match any",
-  "negate": "Exclude",
-  "add": "Add condition",
-  "remove": "Remove",
-  "simple": "Single condition",
   "batch": "Review approvals",
   "remaining": "Remaining",
   "trustTitle": "Trust & Guardrails",
@@ -125,90 +229,44 @@
   "userScope": "My user",
   "orgScope": "Organization",
   "botScope": "Bot",
-  "tenantScope": "Tenant",
-  "targetId": "Target ID",
+  "targetId": "Name",
   "reviewMessage": "Review outgoing message",
   "noMessages": "No messages eligible for spoken approval.",
   "approvalsTitle": "Pending approvals",
   "deny": "Deny",
-  "redactedPreview": "Redacted preview",
+  "redactedPreview": "Preview",
   "readRisk": "Read",
   "writeRisk": "Reversible change",
   "highRisk": "High risk",
-  "riskTier": "Risk tier",
-  "actorLabel": "Actor",
-  "surfaceLabel": "Surface",
+  "riskTier": "Risk",
+  "actorLabel": "Requested by",
+  "surfaceLabel": "Where",
   "actionLabel": "Action",
-  "capsTitle": "Hard limits and usage",
-  "daily": "Daily",
-  "monthly": "Monthly",
-  "spendUsd": "Spend (USD)",
-  "tokens": "Tokens",
-  "toolCalls": "Tool calls",
-  "outboundActions": "Outbound actions",
-  "botId": "Bot ID",
-  "loadCaps": "Load limits",
-  "saveCaps": "Replace limits",
-  "capsHelp": "Blank means unlimited. Zero freezes the scope. Windows use UTC.",
-  "usageTitle": "Current usage",
-  "frozen": "Frozen (100%)",
-  "unlimited": "Unlimited",
-  "search": "Search",
-  "filters": "Filters",
-  "exportJson": "Save JSON",
-  "exportCsv": "Save CSV",
-  "auditFrom": "From",
-  "auditTo": "Through",
-  "allValues": "All",
-  "connectorsTitle": "Connector access",
-  "redactionOn": "Core supports secret redaction",
-  "redactionOff": "Secret redaction unavailable",
-  "redact": "Redact JSON",
-  "leaseHelp": "Choose exact scopes. Lease tokens stay in memory for this session. Only owners can issue leases.",
-  "taskId": "Task ID",
-  "storeId": "Store ID (optional)",
-  "orgId": "Organization ID (optional)",
-  "ttl": "Duration in seconds (1 to 900)",
-  "issueLease": "Issue lease",
-  "verifyLease": "Verify scopes",
-  "revokeLease": "Revoke lease",
-  "leaseId": "Lease ID",
-  "leaseValid": "Lease verified",
-  "stopHelp": "Pausing stops jobs and cancels pending approvals and leases. Resuming does not restore them.",
+  "stopHelp": "Pausing stops work and cancels pending approvals. Resuming does not restore them.",
   "activeStops": "Active stops",
-  "dryRun": "Simulate remediation",
-  "dryHelp": "Preview only. Core evaluates the action without executing it.",
-  "payload": "Payload (JSON)",
-  "effects": "Expected effects",
   "allowed": "Allowed",
   "denied": "Denied",
-  "breakersTitle": "Circuit breakers",
-  "breakerOpen": "Open",
-  "breakerClosed": "Closed",
-  "invariant": "Invariant",
-  "resetBreaker": "Reset",
-  "breakerHelp": "Reset every open rule for the bot, then resume its stop separately.",
-  "alerts": "Alerts",
-  "seconds": "seconds",
   "refreshTrust": "Refresh",
+  "openCore": "Open in Blasto Core",
+  "coreTrustHelp": "Limits, history, temporary permissions, previews and automatic pauses live in Blasto Core.",
   "invalidRequest": "Check the required fields and values.",
   "unauthorized": "Sign in again to continue.",
   "forbidden": "Check your permissions and multi-factor authentication.",
   "carplayForbidden": "Review this action when parked.",
-  "invalidLease": "The lease is invalid or expired.",
+  "invalidLease": "This temporary permission is invalid or expired.",
   "notFound": "This record is unavailable.",
   "approvalRequired": "Review the pending approval.",
   "approvalInvalid": "This approval is no longer valid.",
   "blockedPaused": "An emergency stop is active.",
-  "blockedBreaker": "A circuit breaker is open.",
+  "blockedBreaker": "Work is paused automatically.",
   "undoUnavailable": "This change cannot be undone.",
   "capExceeded": "A limit was exceeded or a required usage bound is missing.",
   "mobileSurface": "Mobile",
   "desktopSurface": "Desktop",
   "carplaySurface": "CarPlay",
-  "apiSurface": "API",
+  "apiSurface": "Service",
   "webSurface": "Web",
-  "workerSurface": "Worker",
+  "workerSurface": "Background",
   "coreSignIn": "Sign in with Blasto Core",
   "coreHint": "One sign-in works across all Blasto apps.",
   "coreContinue": "Continue in your browser to sign in.",

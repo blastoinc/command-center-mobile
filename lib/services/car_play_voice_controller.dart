@@ -1,6 +1,7 @@
 import '../l10n/app_localizations.dart';
 import '../l10n/labels.dart';
 import '../models/control.dart';
+import '../models/trust.dart';
 import 'control_plane_client.dart';
 import 'trust_client.dart';
 
@@ -51,7 +52,7 @@ class CarPlayVoiceController {
     client.sessions.checkCurrent(_generation);
     final result = await core.reviewMessage((approval) async {
       await speak('${t.reviewMessage}. ${approval.actor ?? approval.user}. '
-          '${approval.preview}. ${t.confirmVoice}');
+          '${previewText(approval.preview)}. ${t.confirmVoice}');
       final answer = (await listen()).trim().toLowerCase();
       client.sessions.checkCurrent(_generation);
       return answer == t.confirm.toLowerCase() || answer == 'yes' || answer == 'sí';
