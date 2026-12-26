@@ -6,6 +6,8 @@ workflows:
     integrations:
       app_store_connect: blasto_asc
     environment:
+      groups:
+        - command_center
       ios_signing:
         distribution_type: app_store
         bundle_identifier: dev.blasto.command.center.mobile
@@ -42,6 +44,8 @@ workflows:
     instance_type: linux_x2
     max_build_duration: 60
     environment:
+      groups:
+        - command_center
       android_signing:
         - blasto_upload_keystore
       flutter: 3.47.9

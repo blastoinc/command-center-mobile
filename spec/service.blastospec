@@ -131,12 +131,15 @@
       "distributionType": "app_store",
       "submitToTestflight": true,
       "appIcon": "AppIcon.appiconset includes the required iPhone, iPad and 167x167 iPad Pro PNG icons. ASSETCATALOG_COMPILER_APPICON_NAME and CFBundleIconName are AppIcon.",
+      "orientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+      "environmentGroup": "command_center",
       "dartDefine": "COMMAND_CENTER_URL must be an HTTPS Worker origin passed with --dart-define on every Codemagic release build"
     },
     "android": {
       "applicationId": "dev.blasto.command.center",
       "signing": "Release builds read android/key.properties or CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS and CM_KEY_PASSWORD. Without those values, debug builds and unsigned tests keep the default debug signing path.",
       "dartDefine": "COMMAND_CENTER_URL must be an HTTPS Worker origin passed with --dart-define on every Codemagic release build",
+      "environmentGroup": "command_center",
       "codemagic": "android-release",
       "keystore": "blasto_upload_keystore",
       "artifacts": ["aab", "apk"],
