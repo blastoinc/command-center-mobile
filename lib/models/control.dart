@@ -36,7 +36,6 @@ enum Permission {
   tier0('chief_of_staff:tier0'),
   tier1('chief_of_staff:tier1'),
   tier2('chief_of_staff:tier2'),
-  audit('audit:read'),
   manage('rbac:manage'),
   entitlements('entitlements:read');
 

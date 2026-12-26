@@ -97,7 +97,7 @@
   "rbac": {
     "roles":["owner","admin","store_manager","team_lead","operator","viewer"],
     "customRoles":true,"dimensions":["tenant_id","store_ids","team_ids","product_scopes"],
-    "permissions":["bots:read","bots:direct","bots:approve","bots:pause","standards:read","standards:author","standards:publish","standards:rollback","standards:remediate","standards:exception","attention:read","attention:act","chief_of_staff:tier0","chief_of_staff:tier1","chief_of_staff:tier2","audit:read","rbac:manage","entitlements:read"]
+    "permissions":["bots:read","bots:direct","bots:approve","bots:pause","standards:read","standards:author","standards:publish","standards:rollback","standards:remediate","standards:exception","attention:read","attention:act","chief_of_staff:tier0","chief_of_staff:tier1","chief_of_staff:tier2","rbac:manage","entitlements:read"]
   },
   "standards": {
     "products":["vibe","pulse"],"deterministic":true,"versioned":true,

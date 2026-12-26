@@ -6,7 +6,7 @@ void main() {
   final manager = RbacGuard(Principal({
     'tenant_id': 'a',
     'role': 'store_manager',
-    'permissions': ['bots:read', 'standards:read', 'audit:read'],
+    'permissions': ['bots:read', 'standards:read'],
     'store_ids': ['4'],
     'team_ids': ['red'],
     'product_scopes': ['pulse'],
@@ -40,10 +40,10 @@ void main() {
 
   test('a single matching target cannot bypass tenant or product checks', () {
     final row = {...resource, 'store_ids': ['4']};
-    expect(manager.allows(Permission.audit, row), isTrue);
-    expect(manager.allows(Permission.audit, {...row, 'tenant_id': 'b'}), isFalse);
-    expect(manager.allows(Permission.audit, {...row, 'product': 'vibe'}), isFalse);
-    expect(manager.allows(Permission.audit, {...row, 'product': null}), isFalse);
+    expect(manager.allows(Permission.standards, row), isTrue);
+    expect(manager.allows(Permission.standards, {...row, 'tenant_id': 'b'}), isFalse);
+    expect(manager.allows(Permission.standards, {...row, 'product': 'vibe'}), isFalse);
+    expect(manager.allows(Permission.standards, {...row, 'product': null}), isFalse);
   });
 
   test('only account access permits resources with no targets', () {

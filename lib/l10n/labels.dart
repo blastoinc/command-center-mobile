@@ -39,13 +39,11 @@ extension TrustLabels on AppLocalizations {
     'unauthorized' => unauthorized,
     'forbidden' => forbidden,
     'carplay_forbidden' => carplayForbidden,
-    'invalid_lease' => invalidLease,
     'not_found' => notFound,
     'approval_required' => approvalRequired,
     'approval_invalid' => approvalInvalid,
     'paused' => blockedPaused,
     'breaker_open' => blockedBreaker,
-    'undo_unavailable' => undoUnavailable,
     'cap_exceeded' => capExceeded,
     _ => invalid,
   };
