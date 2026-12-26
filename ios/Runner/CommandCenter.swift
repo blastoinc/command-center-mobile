@@ -1,10 +1,9 @@
 import AVFoundation
-import CarPlay
 import Flutter
 import Speech
 import UserNotifications
 
-// The scenes share a Dart engine, but each has its own provisioned session.
+// Store and TestFlight builds omit the CarPlay scene until Apple grants the entitlement.
 final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotificationCenterDelegate {
     static let shared = CommandCenter()
     private let speech = AVSpeechSynthesizer()
@@ -13,7 +12,6 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
     private var listening: FlutterResult?
     private var speaking: FlutterResult?
     private var known = Set<String>()
-    weak var scene: CarScene?
     private(set) var channel: FlutterMethodChannel?
 
     func register(_ messenger: FlutterBinaryMessenger, session: @escaping (Bool) -> String?) {
@@ -59,7 +57,7 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
                 DispatchQueue.main.async {
                     UIApplication.shared.open(url, options: [:]) { opened in reply(opened) }
                 }
-            case "isCarplayConnected": reply(self.scene != nil)
+            case "isCarplayConnected": reply(false)
             case "speak":
                 guard let text = call.arguments as? String, self.speaking == nil else {
                     reply(FlutterError(code: "busy", message: nil, details: nil)); return
@@ -79,7 +77,6 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
                 }
             case "attention":
                 self.notify(call.arguments as? [String:Any] ?? [:])
-                self.scene?.refresh()
                 reply(nil)
             default: reply(FlutterMethodNotImplemented)
             }
@@ -158,80 +155,13 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
         channel?.invokeMethod("notification", arguments: response.notification.request.identifier)
         done()
     }
-}
 
-final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate {
-    private weak var display: CPInterfaceController?
-    private var menu: CPListTemplate?
-    private var urgent: CPListTemplate?
-
-    func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect controller: CPInterfaceController) {
-        display = controller
-        CommandCenter.shared.scene = self
-        CommandCenter.shared.channel?.invokeMethod("carplayConnected", arguments: nil)
-        refresh()
-    }
-
-    func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnectInterfaceController controller: CPInterfaceController) {
-        guard display === controller else { return }
-        display = nil
-        menu = nil
-        urgent = nil
-        if CommandCenter.shared.scene === self {
-            CommandCenter.shared.scene = nil
-            CommandCenter.shared.channel?.invokeMethod("carplayDisconnected", arguments: nil)
-        }
-    }
-
-    func refresh() {
-        guard let display, let bridge = CommandCenter.shared.channel else { return }
-        bridge.invokeMethod("templates", arguments: nil) { [weak self, weak display] result in
-            guard let self, let display, self.display === display, CommandCenter.shared.scene === self,
-                  let data = result as? [String:Any], let labels = data["labels"] as? [String],
-                  labels.count == 3, let queue = data["queue"] as? [[String:String]] else { return }
-            let urgentRows = queue.prefix(3).map { item in
-                let row = CPListItem(text: item["title"], detailText: item["severity"])
-                row.handler = { _, done in done(); bridge.invokeMethod("read", arguments: item["id"]) }
-                return row
-            }
-            let sections = [CPListSection(items: urgentRows)]
-            if self.urgent == nil { self.urgent = CPListTemplate(title: labels[2], sections: sections) }
-            else { self.urgent?.updateSections(sections) }
-            let triggers = labels.enumerated().map { index, text in
-                let row = CPListItem(text: text, detailText: nil)
-                row.handler = { [weak self] _, done in
-                    done()
-                    if index == 2, !urgentRows.isEmpty, let urgent = self?.urgent {
-                        self?.display?.pushTemplate(urgent, animated: true, completion: nil)
-                    } else { bridge.invokeMethod("trigger", arguments: index) }
-                }
-                return row
-            }
-            let revision = data["revision"] as? Int ?? -1
-            var controls = [CPListItem]()
-            for target in data["pauses"] as? [[String:String]] ?? [] {
-                let row = CPListItem(text: target["title"], detailText: nil)
-                row.handler = { _, done in
-                    done()
-                    bridge.invokeMethod("trustPause", arguments: ["revision": revision, "id": target["id"] ?? ""])
-                }
-                controls.append(row)
-            }
-            if let title = data["review"] as? String {
-                let row = CPListItem(text: title, detailText: nil)
-                row.handler = { _, done in
-                    done()
-                    bridge.invokeMethod("trustReview", arguments: ["revision": revision])
-                }
-                controls.insert(row, at: min(1, controls.count))
-            }
-            let main = [CPListSection(items: triggers + controls)]
-            if let menu = self.menu { menu.updateSections(main) }
-            else {
-                let menu = CPListTemplate(title: "Command Center Mobile", sections: main)
-                self.menu = menu
-                self.display?.setRootTemplate(menu, animated: false, completion: nil)
-            }
+    // Keep the Dart channel event names available while the CarPlay scene is omitted.
+    func reportCarPlayConnection(_ connected: Bool) {
+        if connected {
+            channel?.invokeMethod("carplayConnected", arguments: nil)
+        } else {
+            channel?.invokeMethod("carplayDisconnected", arguments: nil)
         }
     }
 }

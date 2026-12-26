@@ -1,0 +1,63 @@
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: blasto_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: dev.blasto.command.center.mobile
+      flutter: 3.47.9
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter packages pub get
+      - name: Generate localizations
+        script: flutter gen-l10n
+      - name: Install CocoaPods
+        script: find . -name "Podfile" -execdir pod install \;
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Internal Testers
+
+  android-release:
+    name: Android release
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      android_signing:
+        - blasto_upload_keystore
+      flutter: 3.47.9
+    scripts:
+      - name: Get Flutter packages
+        script: flutter packages pub get
+      - name: Generate localizations
+        script: flutter gen-l10n
+      - name: Build signed release AAB
+        script: flutter build appbundle --release
+      - name: Build signed release APK
+        script: flutter build apk --release
+      - name: Publish to Google Play internal track
+        script: |
+          google-play bundles publish \
+            --credentials @env:GCLOUD_SERVICE_ACCOUNT_CREDENTIALS \
+            --bundle build/app/outputs/bundle/release/app-release.aab \
+            --track internal
+        when:
+          condition: env.GCLOUD_SERVICE_ACCOUNT_CREDENTIALS != null
+    artifacts:
+      - build/**/outputs/**/*.aab
+      - build/**/outputs/**/*.apk
