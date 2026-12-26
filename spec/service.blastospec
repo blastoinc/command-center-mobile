@@ -105,7 +105,13 @@
     "severity":["info","warn","error","critical"],"enforcement_mode":["advisory","warn","enforce"],
     "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
     "groups":["all","any","not"],
-    "ui": "Phone standards show name, description, applies to, drift and rules as plain sentences. Nested groups keep parentheses so required and optional conditions stay distinct. Editing stays on Command Center or Command Center Web."
+    "ui": "Phone standards show name, description, applies to, drift and rules as plain sentences. Nested groups keep parentheses so required and optional conditions stay distinct. Descriptions and change summaries render Markdown. Editing stays on Command Center or Command Center Web."
+  },
+  "markdown": {
+    "features": ["headings", "bold", "italic", "strikethrough", "ordered lists", "unordered lists", "blockquotes", "inline code", "fenced code", "links", "tables"],
+    "surfaces": ["help assistant", "chief of staff replies", "conversation history", "standard descriptions", "bot objectives", "attention details"],
+    "links": "Open only http, https and mailto URLs. Ignore other schemes.",
+    "replies": "Show Chief of Staff replies in a sheet with rendered Markdown. Keep conversation history on the same renderer."
   },
   "screens": [
     "calm home screen",

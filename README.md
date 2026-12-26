@@ -44,7 +44,7 @@ The phone Trust screen shows pending approvals and emergency stop, and polls tho
 
 ## Help Assistant
 
-Tap the question mark on the phone home screen to open Help Assistant. The app bundles the [English](docs/en.md) and [Spanish](docs/es.md) guides so they work offline. Update both guides together when the phone or CarPlay controls change.
+Tap the question mark on the phone home screen to open Help Assistant. The app bundles the [English](docs/en.md) and [Spanish](docs/es.md) guides so they work offline. Help Assistant, Chief of Staff replies, conversation history, standard descriptions and bot objectives render Markdown, including headings, lists, emphasis, code, links and tables. Update both guides together when the phone or CarPlay controls change.
 
 ## Apple CarPlay
 
