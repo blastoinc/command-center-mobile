@@ -48,6 +48,8 @@ const pubspec = read('pubspec.yaml');
 assert.match(pubspec, /^name: command_center_mobile$/m);
 assert.match(read('ios/Runner/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Command Center Mobile<\/string>/);
 assert.match(read('android/app/src/main/AndroidManifest.xml'), /<application\b[^>]*\bandroid:label="Command Center Mobile"/);
+assert.match(read('android/app/src/main/AndroidManifest.xml'), /android.permission.CAMERA/);
+assert.match(read('ios/Runner/Info.plist'), /NSCameraUsageDescription/);
 assert.match(read('lib/main.dart'), /\btitle:\s*'Command Center Mobile'/);
 
 assert(service.capabilities.includes('help-assistant'));
@@ -64,6 +66,7 @@ for (const language of ['en', 'es']) {
   const descriptions = read('ios/Runner/' + language + '.lproj/InfoPlist.strings');
   assert.match(descriptions, /"NSMicrophoneUsageDescription"\s*=\s*"[^"]+";/);
   assert.match(descriptions, /"NSSpeechRecognitionUsageDescription"\s*=\s*"[^"]+";/);
+  assert.match(descriptions, /"NSCameraUsageDescription"\s*=\s*"[^"]+";/);
 }
 
 const android = read('android/app/src/main/kotlin/dev/blasto/command/center/MainActivity.kt');

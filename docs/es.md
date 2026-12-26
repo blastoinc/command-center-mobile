@@ -26,7 +26,7 @@ Toque Apariencia en la pantalla de inicio. Elija Sistema, Claro u Oscuro. Sistem
 
 ## Inicie sesión con Blasto Core
 
-Si aparece Iniciar sesión con Blasto Core, toque esa opción y termine en el navegador. El mismo inicio de sesión sirve para las demás aplicaciones de Blasto. Para cerrar sesión, toque el icono de salida en la parte superior de la pantalla de inicio y seleccione Confirmar. Se cerrará su sesión en todas las aplicaciones de Blasto y se eliminará la sesión de CarPlay de este teléfono.
+Escriba su URL de Blasto, toque Iniciar sesión con Blasto Core y termine en el navegador del sistema. Los gestores de contraseñas pueden completar esa página para su dominio autoalojado. También puede escanear un código QR de Blasto, o abrir Más opciones para iniciar sesión con correo y contraseña y que el teléfono guarde esas credenciales. El mismo inicio de sesión sirve para las demás aplicaciones de Blasto. Este teléfono recuerda la URL y la cuenta con la sesión iniciada. Abra Cuenta en la parte superior de la pantalla de inicio para cambiar de cuenta, agregar otra cuenta, escanear un código QR para iniciar sesión en otro dispositivo o cerrar sesión. Al cerrar la última cuenta también se elimina la sesión de CarPlay de este teléfono.
 
 Después de iniciar sesión con Blasto Core, pida a su administrador que vuelva a configurar el acceso de CarPlay.
 

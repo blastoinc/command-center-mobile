@@ -4,17 +4,18 @@ import 'dart:io';
 import '../models/control.dart';
 import '../models/trust.dart';
 import 'app_switcher.dart';
+import 'blasto_accounts.dart';
 import 'core_sso.dart';
 import 'guards.dart';
 import 'session_manager.dart';
 
 /// HTTPS client for the blastoinc/command-center Worker, shared by the phone
 /// and CarPlay. See contracts/api-v1.json for routes, headers and SSE frames.
-class ControlPlaneClient {
+class ControlPlaneClient implements ControlPlaneOrigin {
   /// Contract version only. Worker routes keep their existing /api prefix.
   static const apiVersion = 'v1';
 
-  final Uri origin;
+  Uri origin;
   final SessionManager sessions;
   late final switcher = SwitcherController((path) =>
       call(path, surface: 'mobile').timeout(const Duration(seconds: 12)));
@@ -24,6 +25,18 @@ class ControlPlaneClient {
   ControlPlaneClient(this.origin, this.sessions) {
     sessions.addListener(_resetTransport);
   }
+
+  bool get hasOrigin => origin.scheme == 'https' && origin.host.isNotEmpty;
+
+  /// Points this client at a Command Center origin resolved from the Blasto URL.
+  void useOrigin(Uri next) {
+    if (origin == next) return;
+    origin = next;
+    _resetTransport();
+  }
+
+  @override
+  void use(Uri origin) => useOrigin(origin);
 
   void _resetTransport() {
     switcher.clear();

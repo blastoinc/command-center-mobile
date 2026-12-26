@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:command_center_mobile/l10n/app_localizations.dart';
 import 'package:command_center_mobile/models/control.dart';
 import 'package:command_center_mobile/screens/calm_home_screen.dart';
+import 'package:command_center_mobile/services/blasto_accounts.dart';
 import 'package:command_center_mobile/services/control_plane_client.dart';
 import 'package:command_center_mobile/services/core_callbacks.dart';
 import 'package:command_center_mobile/services/core_sso.dart';
@@ -86,6 +87,9 @@ class _Client extends Fake implements HttpClient {
   }
 
   @override
+  Future<HttpClientRequest> postUrl(Uri url) => openUrl('POST', url);
+
+  @override
   void close({bool force = false}) {}
 }
 
@@ -95,6 +99,8 @@ String _part(Object value) => base64Url.encode(utf8.encode(jsonEncode(value))).r
 class _Stack extends HttpOverrides {
   final requests = <_Request>[];
   final vault = <String, String>{};
+  final savedUrl = <String, String>{};
+  final sharedAccounts = <String, String>{};
   final opened = <Uri>[];
   Json config = {...configuration};
   Json claims = {};
@@ -103,6 +109,7 @@ class _Stack extends HttpOverrides {
   Json status = {'sso_enabled': true, 'sso_login_url': '/api/auth/sso/login'};
   String login = '$issuer/authorize?client_id=command-center';
   String? tokenError;
+  String? nonce;
   int homeStatus = 200;
   int entitlementStatus = 404;
   int logoutStatus = 302;
@@ -122,8 +129,12 @@ class _Stack extends HttpOverrides {
     return switch (request.address) {
       'https://worker.example/api/auth/sso/login' => _Response(302, '', login),
       '$issuer/.well-known/openid-configuration' => json(config),
+      '$issuer/authorize' => authorize(request),
       '$issuer/token' => token(),
+      'https://worker.example/api/auth/qr/redeem' => qrRedeem(request),
+      'https://worker.example/api/auth/qr/approve' => qrApprove(request),
       '$issuer/logout' => _Response(logoutStatus, ''),
+      'https://worker.example/api/health' => json({'ok': true}),
       'https://worker.example/api/home' => homeStatus == 200 && request.bearer != null
           ? json({
               'modules': {'standards': <String>[], 'bots': false, 'chief': false},
@@ -154,6 +165,43 @@ class _Stack extends HttpOverrides {
     };
   }
 
+  _Response authorize(_Request request) {
+    nonce = request.form['nonce'];
+    if (request.form['username'] != 'alex@customer.example' || request.form['password'] != 'secret') {
+      return json({}, 401);
+    }
+    final state = request.form['state'] ?? '';
+    return _Response(302, '', '$coreRedirectUri?code=one-time&state=$state');
+  }
+
+  _Response qrRedeem(_Request request) {
+    final Object? body = jsonDecode(utf8.decode(request.bytes));
+    if (body is! Json || body['code'] != 'one-time') return json({}, 401);
+    issued++;
+    final claims = {
+      'iss': issuer,
+      'aud': coreClientId,
+      'sub': 'user',
+      'email': 'alex@customer.example',
+      'name': 'Alex',
+      'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 300,
+    };
+    return json({
+      'access_token': 'access-$issued',
+      'id_token': '${_part({'alg': 'RS256'})}.${_part(claims)}.signature',
+      'refresh_token': 'refresh-$issued',
+      'token_type': 'Bearer',
+      'expires_in': 300,
+      'account': {'id': 'user', 'email': 'alex@customer.example', 'displayName': 'Alex'},
+    });
+  }
+
+  _Response qrApprove(_Request request) {
+    final Object? body = jsonDecode(utf8.decode(request.bytes));
+    if (request.bearer == null || body is! Json || body['challenge'] != 'chal-1') return json({}, 401);
+    return json({'ok': true});
+  }
+
   _Response token() {
     if (tokenError != null) return json({'error': tokenError}, 400);
     issued++;
@@ -163,7 +211,10 @@ class _Stack extends HttpOverrides {
       'azp': coreClientId,
       'sub': 'user',
       'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 300,
-      if (opened.isNotEmpty) 'nonce': opened.last.queryParameters['nonce'],
+      if (opened.isNotEmpty)
+        'nonce': opened.last.queryParameters['nonce']
+      else if (nonce != null)
+        'nonce': nonce,
       ...claims,
     };
     return json({
@@ -189,9 +240,17 @@ class _Stack extends HttpOverrides {
         vault['coreSession'] = call.arguments as String;
       case 'clearSessions':
         vault.clear();
-      case 'openUrl':
+      case 'openUrl' || 'openAuthSession':
         opened.add(Uri.parse(call.arguments as String));
         return true;
+      case 'blastoUrl':
+        return savedUrl['value'] ?? '';
+      case 'saveBlastoUrl':
+        savedUrl['value'] = call.arguments as String;
+      case 'sharedAccounts' || 'syncSharedAccounts':
+        return sharedAccounts['value'];
+      case 'saveSharedAccounts':
+        sharedAccounts['value'] = call.arguments as String;
     }
     return null;
   }
@@ -634,6 +693,10 @@ void main() {
     addTearDown(callbacks.dispose);
     await tester.pumpWidget(app(client, callbacks, 'en'));
     await tester.pumpAndSettle();
+    expect(find.text('Blasto Command Center'), findsOneWidget);
+    expect(find.text('Blasto URL'), findsOneWidget);
+    expect(find.text('One sign-in works across all Blasto apps.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
     await tester.tap(find.text('Sign in with Blasto Core'));
     await tester.pumpAndSettle();
     expect(find.text('Continue in your browser to sign in.'), findsOneWidget);
@@ -648,7 +711,9 @@ void main() {
     expect(find.text('All clear'), findsOneWidget);
     expect(stack.vault.keys, ['coreSession']);
 
-    await tester.tap(find.byTooltip('Sign out of all Blasto apps'));
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
@@ -658,6 +723,7 @@ void main() {
     expect(stack.vault, isEmpty);
     expect(find.text('All clear'), findsNothing);
     expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -671,12 +737,74 @@ void main() {
     stack.logoutStatus = 500;
     await tester.pumpWidget(app(client, callbacks, 'es'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Cerrar sesión en todas las aplicaciones de Blasto'));
+    await tester.tap(find.byTooltip('Cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(stack.opened.single, core.logoutUrl);
     expect(find.text('Iniciar sesión con Blasto Core'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a shared account opens without asking for the Blasto URL again', (tester) async {
+    final core = await stack.signIn();
+    stack.sharedAccounts['value'] = BlastoAccounts(
+      activeAccountId: core.subject,
+      accounts: [BlastoAccount.fromSession(core, 'https://worker.example')],
+    ).encode();
+    stack.opened.clear();
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('All clear'), findsOneWidget);
+    expect(find.text('Sign in with Blasto Core'), findsNothing);
+    expect(find.byTooltip('Account'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('adding another account starts Core sign-in instead of reusing the current session', (tester) async {
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Blasto Core'));
+    await tester.pumpAndSettle();
+    final state = stack.opened.single.queryParameters['state']!;
+    await open(tester, Uri.parse('$coreRedirectUri?code=a&state=$state'));
+    expect(find.text('All clear'), findsOneWidget);
+    stack.opened.clear();
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add another account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Blasto Core'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue in your browser to sign in.'), findsOneWidget);
+    expect(stack.opened, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a refused shared account does not replace a provisioned session', (tester) async {
+    final core = await stack.signIn();
+    stack.sharedAccounts['value'] = BlastoAccounts(
+      activeAccountId: core.subject,
+      accounts: [BlastoAccount.fromSession(core, 'https://worker.example')],
+    ).encode();
+    stack.vault['session'] = 'phone';
+    stack.homeStatus = 401;
+    stack.opened.clear();
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(stack.vault['session'], 'phone');
+    expect(stack.vault.containsKey('coreSession'), isFalse);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -686,13 +814,92 @@ void main() {
     addTearDown(callbacks.dispose);
     await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
     await tester.pumpAndSettle();
+    expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    await tester.tap(find.text('Sign in with Blasto Core'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unable to sign in with Blasto Core. Please try again.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('Sign in with Blasto Core'), findsNothing);
     stack.vault['session'] = 'phone';
+    await tester.ensureVisible(find.text('Retry'));
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('All clear'), findsOneWidget);
-    expect(find.byTooltip('Sign out of all Blasto apps'), findsNothing);
+    expect(find.byTooltip('Account'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('password sign-in posts the Core authorize form', () async {
+    final attempt = CoreSignIn(worker, await CoreProvider.find(worker));
+    final session = await attempt.password('alex@customer.example', 'secret');
+    expect(session.accessToken, 'access-1');
+    final posted = stack.to('$issuer/authorize').single;
+    expect(posted.form['username'], 'alex@customer.example');
+    expect(posted.form['code_challenge_method'], 'S256');
+    expect(posted.headers.value('origin'), issuer);
+    await expectLater(attempt.password('alex@customer.example', 'wrong'), failure(CoreFailure.denied));
+  });
+
+  testWidgets('QR redeem saves the shared account and password autofill signs in', (tester) async {
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan QR code'), findsOneWidget);
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AutofillGroup), findsOneWidget);
+    final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    expect(fields[1].autofillHints, [AutofillHints.username, AutofillHints.email]);
+    expect(fields[1].keyboardType, TextInputType.emailAddress);
+    expect(fields[2].autofillHints, [AutofillHints.password]);
+
+    await tester.tap(find.text('Scan QR code'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Paste the QR link'),
+        'blasto://qr-login?v=1&core=${Uri.encodeComponent('https://worker.example')}&mode=link&code=one-time');
+    await tester.tap(find.text('Use this link'));
+    await tester.pumpAndSettle();
+    expect(find.text('All clear'), findsOneWidget);
+    final saved = BlastoAccounts.decode(stack.sharedAccounts['value']);
+    expect(saved.activeAccountId, 'user');
+    expect(saved.active!.email, 'alex@customer.example');
+    expect(stack.to('https://worker.example/api/auth/qr/redeem'), hasLength(1));
+
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan QR to sign in another device'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Paste the QR link'),
+        'blasto://qr-login?v=1&core=${Uri.encodeComponent('https://worker.example')}&mode=approve&challenge=chal-1');
+    await tester.tap(find.text('Use this link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in this device?'), findsOneWidget);
+    expect(find.textContaining('worker.example'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(stack.to('https://worker.example/api/auth/qr/approve').single.bearer, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('More options password sign-in uses the Core form', (tester) async {
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'alex@customer.example');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'secret');
+    await tester.ensureVisible(find.text('Sign in with password'));
+    await tester.tap(find.text('Sign in with password'));
+    await tester.pumpAndSettle();
+    expect(find.text('All clear'), findsOneWidget);
+    expect(stack.to('$issuer/authorize'), isNotEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 }

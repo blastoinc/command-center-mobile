@@ -10,6 +10,7 @@ import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.browser.customtabs.CustomTabsIntent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -40,7 +41,19 @@ class MainActivity : FlutterActivity() {
                 "themePreference" -> reply.success(workspace().getString("theme_preference", "system"))
                 "saveThemePreference" -> save(reply, workspace().edit()
                     .putString("theme_preference", call.arguments as? String ?: "system"))
+                "blastoUrl" -> reply.success(workspace().getString("blasto_url", "") ?: "")
+                "saveBlastoUrl" -> save(reply, workspace().edit()
+                    .putString("blasto_url", call.arguments as? String ?: ""))
+                "sharedAccounts" -> reply.success(BlastoAccountsStore.read(this))
+                "syncSharedAccounts" -> reply.success(BlastoAccountsSync.sync(this))
+                "saveSharedAccounts" -> {
+                    val json = call.arguments as? String ?: ""
+                    BlastoAccountsStore.write(this, json)
+                    BlastoAccountsSync.push(this, BlastoAccountsStore.read(this))
+                    reply.success(null)
+                }
                 "openUrl" -> reply.success(openUrl(call.arguments as? String))
+                "openAuthSession" -> reply.success(openAuthSession(call.arguments as? String))
                 "isCarplayConnected" -> reply.success(false)
                 "speak" -> speak(call.arguments as? String, reply)
                 "listen" -> {
@@ -92,6 +105,17 @@ class MainActivity : FlutterActivity() {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    private fun openAuthSession(value: String?): Boolean {
+        val url = Uri.parse(value ?: return false)
+        if (url.scheme != "https") return false
+        return try {
+            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, url)
+            true
+        } catch (e: Exception) {
+            openUrl(value)
         }
     }
 

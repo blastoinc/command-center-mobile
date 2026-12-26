@@ -26,7 +26,7 @@ Tap Appearance on the home screen. Choose System, Light or Dark. System follows 
 
 ## Sign in with Blasto Core
 
-If you see Sign in with Blasto Core, tap it and finish in your browser. The same sign-in works in your other Blasto apps. To sign out, tap the exit icon at the top of the home screen and choose Confirm. This signs you out of every Blasto app and removes the CarPlay session from this phone.
+Enter your Blasto URL, then tap Sign in with Blasto Core and finish in the system browser. Password managers can fill that page for your self-hosted domain. You can also scan a Blasto QR code, or open More options to sign in with email and password so the phone can save those credentials. The same sign-in works in your other Blasto apps. This phone remembers the URL and the signed-in account. Open Account at the top of the home screen to switch accounts, add another account, scan a QR code to sign in another device, or sign out. Signing out of the last account also removes the CarPlay session from this phone.
 
 After you sign in with Blasto Core, ask your administrator to set up CarPlay access again.
 

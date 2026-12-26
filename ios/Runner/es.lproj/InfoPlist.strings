@@ -1,2 +1,3 @@
 "NSMicrophoneUsageDescription" = "Command Center Mobile usa el micrófono para que usted pueda hablar con su jefe de gabinete.";
 "NSSpeechRecognitionUsageDescription" = "Command Center Mobile transcribe sus solicitudes de voz para que su jefe de gabinete pueda responderle.";
+"NSCameraUsageDescription" = "Command Center Mobile usa la cámara para escanear un código QR de inicio de sesión de Blasto.";

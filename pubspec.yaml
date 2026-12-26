@@ -12,6 +12,7 @@ dependencies:
   intl: any
   url_launcher: ^6.3.1
   cupertino_icons: ^1.0.8
+  mobile_scanner: ^6.0.11
 dev_dependencies:
   flutter_test:
     sdk: flutter

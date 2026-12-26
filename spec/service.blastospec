@@ -13,7 +13,8 @@
     "version": "v1",
     "contract": "contracts/api-v1.json",
     "sessionSurfaces": ["mobile", "carplay"],
-    "originDefine": "COMMAND_CENTER_URL"
+    "originDefine": "COMMAND_CENTER_URL",
+    "origin": "The signed-out screen asks for the Blasto URL, remembers it on the device, and resolves the Command Center origin. COMMAND_CENTER_URL only pre-fills that field when the build sets it."
   },
   "app_switcher": {
     "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
@@ -37,12 +38,21 @@
     "scope": "openid profile email",
     "surface": "mobile",
     "redirectUri": "blasto-command-center://auth/callback",
-    "browser": "system",
+    "browser": "ASWebAuthenticationSession on iOS and Chrome Custom Tabs on Android at the entered self-hosted URL.",
     "storage": "Native session store. A Core sign-in replaces both provisioned sessions.",
     "refresh": "Single use, shared by concurrent requests",
     "signOut": {"endpoint":"end_session_endpoint","idTokenHint":true,"scope":"all Blasto apps","clears":["core","mobile","carplay"]},
     "carplay": "Requires its own provisioned session. Never uses the Core token.",
-    "withoutCore": "Provisioned sessions are unchanged"
+    "withoutCore": "Provisioned sessions are unchanged",
+    "signedOut": "Signed-out phone shows one Blasto URL field, Sign in with Blasto Core, Scan QR code, and More options for username and password. Retry appears only after a connection or sign-in error. CarPlay never uses Core sign-in.",
+    "accounts": "Shared blasto_accounts_v1 store. A saved active account signs in on launch. The account menu switches accounts, adds another account, scans a QR code to sign in another device, or signs out of the current account.",
+    "qr": {
+      "scheme": "blasto://qr-login",
+      "version": "1",
+      "redeem": "POST /api/auth/qr/redeem",
+      "approve": "POST /api/auth/qr/approve"
+    },
+    "password": "More options posts the Core authorize form with PKCE, then saves credentials through the platform autofill service."
   },
   "theme": {
     "setting": "theme_preference",
@@ -114,6 +124,8 @@
     "replies": "Show Chief of Staff replies in a sheet with rendered Markdown. Keep conversation history on the same renderer."
   },
   "screens": [
+    "login screen",
+    "qr scan screen",
     "calm home screen",
     "help assistant screen",
     "standards screen",
