@@ -130,7 +130,7 @@
       "appStoreConnect": "blasto_asc",
       "distributionType": "app_store",
       "submitToTestflight": true,
-      "betaGroups": ["Internal Testers"],
+      "appIcon": "AppIcon.appiconset includes the required iPhone, iPad and 167x167 iPad Pro PNG icons. ASSETCATALOG_COMPILER_APPICON_NAME and CFBundleIconName are AppIcon.",
       "dartDefine": "COMMAND_CENTER_URL must be an HTTPS Worker origin passed with --dart-define on every Codemagic release build"
     },
     "android": {
