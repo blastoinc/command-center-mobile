@@ -34,13 +34,14 @@ class _Response {
 }
 
 /// Sends one request without following redirects. A form is sent as a POST.
-Future<_Response> _send(Uri url, [Map<String, String>? form]) async {
+Future<_Response> _send(Uri url, [Map<String, String>? form, Map<String, String>? extra]) async {
   if (url.scheme != 'https') _fail('HTTPS required');
   final http = HttpClient();
   Future<_Response> exchange() async {
     final request = await http.openUrl(form == null ? 'GET' : 'POST', url);
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    extra?.forEach(request.headers.set);
     if (form != null) {
       request.headers.contentType = ContentType('application', 'x-www-form-urlencoded');
       request.add(utf8.encode(Uri(queryParameters: form).query));
@@ -262,6 +263,26 @@ class CoreSignIn {
           single('error') == 'access_denied' ? CoreFailure.denied : CoreFailure.failed, 'Core returned an error');
     }
     return single('code') ?? _fail('no code');
+  }
+
+  /// Signs in with the Core username and password form, then exchanges the code.
+  Future<CoreSession> password(String username, String password) async {
+    if (username.trim().isEmpty || password.isEmpty) _fail('missing credentials');
+    final response = await _send(provider.authorizationEndpoint, {
+      ...authorizationUrl.queryParameters,
+      'username': username.trim(),
+      'password': password,
+    }, {
+      'Origin': provider.issuer,
+    });
+    final raw = response.location;
+    final location = raw == null || raw.isEmpty ? null : Uri.tryParse(raw);
+    if (location == null) {
+      throw CoreSsoException(
+          response.status == 401 || response.status == 403 ? CoreFailure.denied : CoreFailure.failed,
+          'Core did not return a sign-in redirect');
+    }
+    return exchange(codeFrom(location));
   }
 
   Future<CoreSession> exchange(String code) async {

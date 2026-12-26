@@ -216,6 +216,11 @@ class BlastoAccountStore {
     await save(data.upsert(BlastoAccount.fromSession(core, blastoUrl, addedAt: existing?.addedAt)));
   }
 
+  Future<void> rememberAccount(BlastoAccount account) async {
+    if (account.id.isEmpty || account.accessToken.isEmpty) return;
+    await save(data.upsert(account));
+  }
+
   Future<void> updateTokens(CoreSession core) async {
     final current = data.accounts.where((account) => account.id == core.subject).firstOrNull;
     if (current == null) return;

@@ -280,6 +280,22 @@
   "coreSignOut": "Sign out of all Blasto apps",
   "coreSignOutHelp": "This ends your Blasto Core session in every Blasto app and removes the CarPlay session from this phone.",
   "coreSignOutFailed": "Signed out on this phone. Unable to confirm sign-out in your other Blasto apps.",
+  "coreScanQr": "Scan QR code",
+  "coreScanQrDevice": "Scan QR to sign in another device",
+  "coreQrPaste": "Paste the QR link",
+  "coreQrUseLink": "Use this link",
+  "coreQrInvalid": "That QR code is not a Blasto sign-in.",
+  "coreQrApprove": "Sign in this device?",
+  "coreQrApproveHelp": "Allow {host} to sign in with your Blasto account.",
+  "@coreQrApproveHelp": {
+    "placeholders": {
+      "host": {}
+    }
+  },
+  "coreMoreOptions": "More options",
+  "coreEmail": "Email",
+  "corePassword": "Password",
+  "corePasswordSignIn": "Sign in with password",
   "switcherAriaLabel": "Switch Blasto app",
   "switcherMenuLabel": "Your Blasto apps",
   "switcherSheetTitle": "Switch app",

@@ -4,25 +4,40 @@ import '../l10n/app_localizations.dart';
 import '../theme/blasto_theme.dart';
 
 /// Signed-out card shared with the other Blasto mobile apps.
-class LoginCard extends StatelessWidget {
+class LoginCard extends StatefulWidget {
   final TextEditingController url;
+  final TextEditingController email;
+  final TextEditingController password;
   final String? status;
   final bool busy;
   final bool showRetry;
   final VoidCallback? onSignIn;
+  final VoidCallback? onPasswordSignIn;
+  final VoidCallback? onScanQr;
   final VoidCallback? onRetry;
   final VoidCallback? onCancel;
 
   const LoginCard({
     required this.url,
+    required this.email,
+    required this.password,
     required this.busy,
     required this.showRetry,
     this.status,
     this.onSignIn,
+    this.onPasswordSignIn,
+    this.onScanQr,
     this.onRetry,
     this.onCancel,
     super.key,
   });
+
+  @override
+  State<LoginCard> createState() => _LoginCardState();
+}
+
+class _LoginCardState extends State<LoginCard> {
+  bool more = false;
 
   @override
   Widget build(BuildContext context) {
@@ -55,27 +70,27 @@ class LoginCard extends StatelessWidget {
                 Text('Blasto Command Center',
                     style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
                 TextField(
-                  controller: url,
-                  enabled: !busy,
+                  controller: widget.url,
+                  enabled: !widget.busy,
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   textInputAction: TextInputAction.go,
-                  onSubmitted: (_) => onSignIn?.call(),
+                  onSubmitted: (_) => widget.onSignIn?.call(),
                   decoration: InputDecoration(
                     labelText: t.coreBlastoUrl,
                     hintText: t.coreBlastoUrlHint,
                   ),
                 ),
-                if (status != null)
+                if (widget.status != null)
                   Semantics(
                     liveRegion: true,
-                    child: Text(status!, textAlign: TextAlign.center, style: TextStyle(color: colors.dangerText)),
+                    child: Text(widget.status!, textAlign: TextAlign.center, style: TextStyle(color: colors.dangerText)),
                   ),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: busy ? null : onSignIn,
-                    child: busy
+                    onPressed: widget.busy ? null : widget.onSignIn,
+                    child: widget.busy
                         ? SizedBox(
                             width: 18,
                             height: 18,
@@ -84,13 +99,56 @@ class LoginCard extends StatelessWidget {
                         : Text(t.coreSignIn),
                   ),
                 ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: widget.busy ? null : widget.onScanQr,
+                    child: Text(t.coreScanQr),
+                  ),
+                ),
                 Text(t.coreHint, textAlign: TextAlign.center, style: TextStyle(color: colors.muted)),
-                if (showRetry)
+                TextButton(
+                  onPressed: widget.busy ? null : () => setState(() => more = !more),
+                  child: Text(t.coreMoreOptions),
+                ),
+                if (more)
+                  AutofillGroup(
+                    child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+                      TextField(
+                        controller: widget.email,
+                        enabled: !widget.busy,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.username, AutofillHints.email],
+                        autocorrect: false,
+                        decoration: InputDecoration(labelText: t.coreEmail),
+                      ),
+                      TextField(
+                        controller: widget.password,
+                        enabled: !widget.busy,
+                        obscureText: true,
+                        keyboardType: TextInputType.visiblePassword,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => widget.onPasswordSignIn?.call(),
+                        decoration: InputDecoration(labelText: t.corePassword),
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: widget.busy ? null : widget.onPasswordSignIn,
+                          child: Text(t.corePasswordSignIn),
+                        ),
+                      ),
+                    ]),
+                  ),
+                if (widget.showRetry)
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton(onPressed: busy ? null : onRetry, child: Text(t.retry)),
+                    child: OutlinedButton(onPressed: widget.busy ? null : widget.onRetry, child: Text(t.retry)),
                   ),
-                if (onCancel != null) TextButton(onPressed: busy ? null : onCancel, child: Text(t.cancel)),
+                if (widget.onCancel != null)
+                  TextButton(onPressed: widget.busy ? null : widget.onCancel, child: Text(t.cancel)),
               ]),
             ),
           ]),

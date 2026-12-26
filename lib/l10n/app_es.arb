@@ -280,6 +280,22 @@
   "coreSignOut": "Cerrar sesión en todas las aplicaciones de Blasto",
   "coreSignOutHelp": "Se cerrará su sesión de Blasto Core en todas las aplicaciones de Blasto y se eliminará la sesión de CarPlay de este teléfono.",
   "coreSignOutFailed": "Se cerró la sesión en este teléfono. No se pudo confirmar el cierre en las demás aplicaciones de Blasto.",
+  "coreScanQr": "Escanear código QR",
+  "coreScanQrDevice": "Escanear QR para iniciar sesión en otro dispositivo",
+  "coreQrPaste": "Pegue el enlace del código QR",
+  "coreQrUseLink": "Usar este enlace",
+  "coreQrInvalid": "Ese código QR no es un inicio de sesión de Blasto.",
+  "coreQrApprove": "¿Iniciar sesión en este dispositivo?",
+  "coreQrApproveHelp": "Permita que {host} inicie sesión con su cuenta de Blasto.",
+  "@coreQrApproveHelp": {
+    "placeholders": {
+      "host": {}
+    }
+  },
+  "coreMoreOptions": "Más opciones",
+  "coreEmail": "Correo electrónico",
+  "corePassword": "Contraseña",
+  "corePasswordSignIn": "Iniciar sesión con contraseña",
   "switcherAriaLabel": "Cambiar de aplicación de Blasto",
   "switcherMenuLabel": "Sus aplicaciones de Blasto",
   "switcherSheetTitle": "Cambiar de aplicación",

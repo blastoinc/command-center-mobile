@@ -1,10 +1,17 @@
+import AuthenticationServices
 import AVFoundation
 import Flutter
 import Speech
 import UserNotifications
 
 // Store and TestFlight builds omit the CarPlay scene until Apple grants the entitlement.
-final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotificationCenterDelegate {
+final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotificationCenterDelegate, ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow } ?? ASPresentationAnchor()
+    }
     static let shared = CommandCenter()
     private let speech = AVSpeechSynthesizer()
     private let audio = AVAudioEngine()
@@ -12,6 +19,7 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
     private var listening: FlutterResult?
     private var speaking: FlutterResult?
     private var known = Set<String>()
+    private var authSession: ASWebAuthenticationSession?
     private(set) var channel: FlutterMethodChannel?
 
     func register(_ messenger: FlutterBinaryMessenger, session: @escaping (Bool) -> String?) {
@@ -68,6 +76,17 @@ final class CommandCenter: NSObject, AVSpeechSynthesizerDelegate, UNUserNotifica
                 }
                 DispatchQueue.main.async {
                     UIApplication.shared.open(url, options: [:]) { opened in reply(opened) }
+                }
+            case "openAuthSession":
+                guard let text = call.arguments as? String, let url = URL(string: text), url.scheme == "https" else {
+                    reply(false); return
+                }
+                DispatchQueue.main.async {
+                    let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "blasto-command-center") { _, _ in }
+                    session.presentationContextProvider = self
+                    session.prefersEphemeralWebBrowserSession = false
+                    self.authSession = session
+                    reply(session.start())
                 }
             case "isCarplayConnected": reply(false)
             case "speak":

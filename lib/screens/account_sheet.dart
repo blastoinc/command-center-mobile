@@ -34,6 +34,11 @@ Future<String?> showAccountSheet(BuildContext context, BlastoAccounts data) {
               onTap: () => Navigator.pop(ctx, 'add'),
             ),
             ListTile(
+              leading: const Icon(Icons.qr_code_scanner),
+              title: Text(t.coreScanQrDevice),
+              onTap: () => Navigator.pop(ctx, 'scanQr'),
+            ),
+            ListTile(
               leading: Icon(Icons.logout, color: BlastoColors.of(ctx).dangerText),
               title: Text(t.coreSignOutAccount),
               onTap: () => Navigator.pop(ctx, 'signOut'),

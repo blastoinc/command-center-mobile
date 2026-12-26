@@ -15,6 +15,7 @@ import '../services/control_plane_client.dart';
 import '../services/core_callbacks.dart';
 import '../services/core_sso.dart';
 import '../services/guards.dart';
+import '../services/qr_login.dart';
 import '../services/session_manager.dart';
 import '../services/theme_preference.dart';
 import '../services/trust_client.dart';
@@ -23,6 +24,7 @@ import 'account_sheet.dart';
 import 'app_switcher_bar.dart';
 import 'help_assistant_screen.dart';
 import 'login_screen.dart';
+import 'qr_scan_screen.dart';
 import 'standards_screen.dart';
 import 'theme_sheet.dart';
 import 'trust_screen.dart';
@@ -41,6 +43,8 @@ class CalmHomeScreen extends StatefulWidget {
 class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObserver {
   final input = TextEditingController();
   final url = TextEditingController();
+  final email = TextEditingController();
+  final password = TextEditingController();
   late final urls = widget.urls ?? BlastoUrlStore();
   late final accounts = widget.accounts ?? BlastoAccountStore();
   bool addingAccount = false;
@@ -194,7 +198,9 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       status = await step();
     } catch (e) {
       final denied = e is CoreSsoException && e.reason == CoreFailure.denied;
-      if (mounted) status = denied ? t.coreDenied : t.coreFailed;
+      if (mounted) {
+        status = e is InvalidQrLogin ? t.coreQrInvalid : (denied ? t.coreDenied : t.coreFailed);
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -225,10 +231,77 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     final next = CoreSignIn(client.origin, await CoreProvider.find(client.origin));
     if (!mounted || sessions.carPlayConnected) return null;
     attempt = next;
-    if (await openBrowser(next.authorizationUrl)) return mounted ? t.coreContinue : null;
+    if (await openBrowser(next.authorizationUrl, auth: true)) return mounted ? t.coreContinue : null;
     attempt = null;
     throw const CoreSsoException(CoreFailure.failed, 'no browser');
   });
+
+  Future<void> startPassword() => runCore(() async {
+    attempt = null;
+    if (!await applyBlastoUrl()) return mounted ? (coreStatus ?? t.coreFailed) : null;
+    if (!await coreEnabled(client.origin)) throw const CoreSsoException(CoreFailure.failed, 'sso off');
+    if (!mounted || sessions.carPlayConnected) return null;
+    final next = CoreSignIn(client.origin, await CoreProvider.find(client.origin));
+    await client.signIn(await next.password(email.text, password.text));
+    TextInput.finishAutofillContext(shouldSave: true);
+    password.clear();
+    await rememberCore();
+    addingAccount = false;
+    if (mounted) resetWorkspace();
+    return null;
+  });
+
+  Future<void> scanQrLink() => runCore(() async {
+    final raw = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QrScanScreen()));
+    if (raw == null || raw.isEmpty) return null;
+    final link = parseQrLogin(raw);
+    if (link.mode != 'link') throw const InvalidQrLogin();
+    final redeemed = await redeemQrLogin(link);
+    final resolved = await resolveBlastoUrl(link.core.origin);
+    client.useOrigin(resolved.commandCenter);
+    url.text = displayBlastoUrl(link.core);
+    await urls.save(url.text);
+    final session = CoreSession.restore(
+      server: resolved.commandCenter.origin,
+      provider: await CoreProvider.find(resolved.commandCenter),
+      accessToken: redeemed.accessToken,
+      idToken: redeemed.idToken,
+      subject: redeemed.subject,
+      refreshToken: redeemed.refreshToken.isEmpty ? null : redeemed.refreshToken,
+      expires: redeemed.expires,
+    );
+    await client.signIn(session);
+    final existing = accounts.data.accounts.where((account) => account.id == redeemed.subject).firstOrNull;
+    await accounts.rememberAccount(BlastoAccount(
+      id: redeemed.subject,
+      blastoUrl: url.text,
+      email: redeemed.email,
+      displayName: redeemed.displayName,
+      accessToken: redeemed.accessToken,
+      refreshToken: redeemed.refreshToken,
+      idToken: redeemed.idToken,
+      expiresAt: redeemed.expires.toUtc().toIso8601String(),
+      addedAt: existing?.addedAt ?? DateTime.now().toUtc().toIso8601String(),
+    ));
+    sessions.accounts = accounts;
+    addingAccount = false;
+    if (mounted) resetWorkspace();
+    return null;
+  });
+
+  Future<void> rememberCore() async {
+    final core = sessions.core;
+    if (core == null) return;
+    final saved = urls.saved.trim();
+    var blastoUrl = client.origin.origin;
+    try {
+      if (saved.isNotEmpty) blastoUrl = normalizeBlastoUrl(saved).origin;
+    } on InvalidBlastoUrl {
+      // Keep the resolved Command Center origin.
+    }
+    await accounts.remember(core, blastoUrl);
+    sessions.accounts = accounts;
+  }
 
   Future<void> finishCore(Uri link) async {
     final current = attempt;
@@ -238,26 +311,19 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       final code = current.codeFrom(link);
       attempt = null;
       await client.signIn(await current.exchange(code));
-      final core = sessions.core;
-      if (core != null) {
-        final saved = urls.saved.trim();
-        var blastoUrl = client.origin.origin;
-        try {
-          if (saved.isNotEmpty) blastoUrl = normalizeBlastoUrl(saved).origin;
-        } on InvalidBlastoUrl {
-          // Keep the resolved Command Center origin.
-        }
-        await accounts.remember(core, blastoUrl);
-        sessions.accounts = accounts;
-      }
+      await rememberCore();
       addingAccount = false;
       if (mounted) resetWorkspace();
       return null;
     });
   }
 
-  Future<bool> openBrowser(Uri url) async {
+  Future<bool> openBrowser(Uri url, {bool auth = false}) async {
     try {
+      if (auth) {
+        final started = await platform.invokeMethod<bool>('openAuthSession', '$url');
+        if (started != null) return started;
+      }
       return await platform.invokeMethod<bool>('openUrl', '$url') ?? false;
     } on Exception {
       return false;
@@ -309,7 +375,45 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       await switchAccount(action.substring(7));
       return;
     }
+    if (action == 'scanQr') {
+      await scanQrApprove();
+      return;
+    }
     if (action == 'signOut') await signOut();
+  }
+
+  Future<void> scanQrApprove() async {
+    final raw = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QrScanScreen()));
+    if (raw == null || raw.isEmpty || !mounted) return;
+    try {
+      final link = parseQrLogin(raw);
+      if (link.mode != 'approve') throw const InvalidQrLogin();
+      final approved = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (ctx) {
+          final labels = AppLocalizations.of(ctx)!;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+                Text(labels.coreQrApprove, style: Theme.of(ctx).textTheme.titleMedium, textAlign: TextAlign.center),
+                Text(labels.coreQrApproveHelp(link.host), textAlign: TextAlign.center),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(labels.confirm)),
+                ),
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(labels.cancel)),
+              ]),
+            ),
+          );
+        },
+      );
+      if (approved != true) return;
+      final token = sessions.core?.accessToken ?? accounts.active?.accessToken ?? '';
+      await approveQrLogin(link, token);
+    } on Exception {
+      if (mounted) message(t.coreQrInvalid);
+    }
   }
 
   Future<void> switchAccount(String id) async {
@@ -433,6 +537,8 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     links?.cancel();
     input.dispose();
     url.dispose();
+    email.dispose();
+    password.dispose();
     trust?.invalidate();
     WidgetsBinding.instance.removeObserver(this);
     client.switcher.removeListener(switcherChanged);
@@ -659,10 +765,14 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     }
     return LoginCard(
       url: url,
+      email: email,
+      password: password,
       status: status,
       busy: coreBusy,
       showRetry: showRetry,
       onSignIn: startCore,
+      onPasswordSignIn: startPassword,
+      onScanQr: scanQrLink,
       onRetry: retry,
       onCancel: addingAccount && sessions.core != null
           ? () => setState(() {
