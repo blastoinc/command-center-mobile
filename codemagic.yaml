@@ -17,12 +17,18 @@ workflows:
         script: flutter packages pub get
       - name: Generate localizations
         script: flutter gen-l10n
+      - name: Require Worker HTTPS origin
+        script: |
+          case "$COMMAND_CENTER_URL" in
+            https://*) ;;
+            *) echo "COMMAND_CENTER_URL must be an HTTPS origin"; exit 1 ;;
+          esac
       - name: Install CocoaPods
         script: find . -name "Podfile" -execdir pod install \;
       - name: Set up code signing
         script: xcode-project use-profiles
       - name: Build signed IPA
-        script: flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist
+        script: flutter build ipa --release --dart-define=COMMAND_CENTER_URL="$COMMAND_CENTER_URL" --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
@@ -46,10 +52,16 @@ workflows:
         script: flutter packages pub get
       - name: Generate localizations
         script: flutter gen-l10n
+      - name: Require Worker HTTPS origin
+        script: |
+          case "$COMMAND_CENTER_URL" in
+            https://*) ;;
+            *) echo "COMMAND_CENTER_URL must be an HTTPS origin"; exit 1 ;;
+          esac
       - name: Build signed release AAB
-        script: flutter build appbundle --release
+        script: flutter build appbundle --release --dart-define=COMMAND_CENTER_URL="$COMMAND_CENTER_URL"
       - name: Build signed release APK
-        script: flutter build apk --release
+        script: flutter build apk --release --dart-define=COMMAND_CENTER_URL="$COMMAND_CENTER_URL"
       - name: Publish to Google Play internal track
         script: |
           google-play bundles publish \
