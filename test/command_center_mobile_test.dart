@@ -155,9 +155,47 @@ void main() {
     expect(find.textContaining('Applies to'), findsOneWidget);
     expect(find.textContaining('Store: 4'), findsOneWidget);
     expect(find.textContaining('x is between 0 and 4'), findsOneWidget);
-    expect(find.textContaining('Not: name matches ^no'), findsOneWidget);
+    expect(find.textContaining('Not: (name matches ^no)'), findsOneWidget);
     expect(find.textContaining('{'), findsNothing);
     expect(find.textContaining('Widen hours'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('nested standard groups keep their boundaries', (tester) async {
+    await tester.pumpWidget(app(StandardsScreen([
+      {
+        'standard_id': 's1',
+        'live': {
+          'name': 'Required extra',
+          'rules_payload': {'all': [
+            {'any': [
+              {'field': 'a', 'op': 'eq', 'value': 'A'},
+              {'field': 'b', 'op': 'eq', 'value': 'B'},
+            ]},
+            {'field': 'c', 'op': 'eq', 'value': 'C'},
+          ]},
+        },
+      },
+      {
+        'standard_id': 's2',
+        'live': {
+          'name': 'Any of three',
+          'rules_payload': {'all': [
+            {'any': [
+              {'field': 'a', 'op': 'eq', 'value': 'A'},
+              {'field': 'b', 'op': 'eq', 'value': 'B'},
+              {'field': 'c', 'op': 'eq', 'value': 'C'},
+            ]},
+          ]},
+        },
+      },
+    ], (_) async {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Required extra'));
+    await tester.pumpAndSettle();
+    expect(find.text('All of these: (Any of these: (a is A; b is B); c is C)'), findsOneWidget);
+    await tester.tap(find.text('Any of three'));
+    await tester.pumpAndSettle();
+    expect(find.text('All of these: (Any of these: (a is A; b is B; c is C))'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('nothing forced on a single product home', (tester) async {

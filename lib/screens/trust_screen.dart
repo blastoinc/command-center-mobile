@@ -82,8 +82,23 @@ class _TrustScreenState extends State<TrustScreen> {
   }
 
   Future<void> load() async {
-    if (api.features.has('kill_switch')) stops = await api.stops();
-    if (api.features.approvals) pending = await api.approvals();
+    Object? error;
+    StackTrace? stack;
+    Future<void> read(Future<void> Function() work) async {
+      try {
+        await work();
+      } catch (e, s) {
+        error ??= e;
+        stack ??= s;
+      }
+    }
+    if (api.features.has('kill_switch')) {
+      await read(() async => stops = await api.stops());
+    }
+    if (api.features.approvals) {
+      await read(() async => pending = await api.approvals());
+    }
+    if (error != null) Error.throwWithStackTrace(error!, stack!);
   }
 
   Widget field(String key, String label) => Padding(

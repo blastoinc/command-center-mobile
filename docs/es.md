@@ -42,6 +42,6 @@ Los límites, el historial, los permisos temporales, las vistas previas y las pa
 
 ## Detenga y reanude la actividad
 
-En Parada de emergencia, elija a quién se aplica e indique el nombre si se solicita. Pausar todo detiene el trabajo de inmediato. En CarPlay, pulse Pausar todo junto al destino deseado. En Confianza y controles solo puede aprobar por voz los mensajes salientes. Revise las demás solicitudes en el teléfono cuando se estacione.
+En Parada de emergencia, elija a quién se aplica e indique el ID de destino si se solicita. Pausar todo detiene el trabajo de inmediato. En CarPlay, pulse Pausar todo junto al destino deseado. En Confianza y controles solo puede aprobar por voz los mensajes salientes. Revise las demás solicitudes en el teléfono cuando se estacione.
 
 Para reanudar, indique un motivo en cada parada activa. Al reanudar, no se recuperan los trabajos ni las aprobaciones cancelados.

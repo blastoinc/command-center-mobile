@@ -168,19 +168,19 @@
       "field": {}
     }
   },
-  "standardAll": "All of these: {items}",
+  "standardAll": "All of these: ({items})",
   "@standardAll": {
     "placeholders": {
       "items": {}
     }
   },
-  "standardAny": "Any of these: {items}",
+  "standardAny": "Any of these: ({items})",
   "@standardAny": {
     "placeholders": {
       "items": {}
     }
   },
-  "standardNot": "Not: {item}",
+  "standardNot": "Not: ({item})",
   "@standardNot": {
     "placeholders": {
       "item": {}
@@ -229,7 +229,7 @@
   "userScope": "My user",
   "orgScope": "Organization",
   "botScope": "Bot",
-  "targetId": "Name",
+  "targetId": "Target ID",
   "reviewMessage": "Review outgoing message",
   "noMessages": "No messages eligible for spoken approval.",
   "approvalsTitle": "Pending approvals",

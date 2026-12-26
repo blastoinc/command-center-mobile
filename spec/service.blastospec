@@ -72,7 +72,7 @@
       "approvals": ["GET /approvals", "POST /approvals/:id/approve", "POST /approvals/:id/deny"],
       "kill_switch": ["GET /kill-switch", "POST /kill-switch/pause", "POST /kill-switch/resume"]
     },
-    "ui": "Phone Trust shows pending approvals and emergency stop. Limits, history, temporary permissions, previews and automatic pauses open in Blasto Core.",
+    "ui": "Phone Trust shows pending approvals and emergency stop. A failed emergency-stop read still loads approvals. Limits, history, temporary permissions, previews and automatic pauses open in Blasto Core.",
     "carplay": {
       "boundSessionRequired": true,
       "spoken_carplay": ["message.send"],
@@ -105,7 +105,7 @@
     "severity":["info","warn","error","critical"],"enforcement_mode":["advisory","warn","enforce"],
     "operators":["eq","neq","gt","gte","lt","lte","in","not_in","contains","regex","exists","range"],
     "groups":["all","any","not"],
-    "ui": "Phone standards show name, description, applies to, drift and rules as plain sentences. Editing stays on Command Center or Command Center Web."
+    "ui": "Phone standards show name, description, applies to, drift and rules as plain sentences. Nested groups keep parentheses so required and optional conditions stay distinct. Editing stays on Command Center or Command Center Web."
   },
   "screens": [
     "calm home screen",

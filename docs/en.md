@@ -42,6 +42,6 @@ Limits, history, temporary permissions, previews and automatic pauses live in Bl
 
 ## Stop and recover
 
-In Emergency stop, choose who it applies to and enter the name if requested. Pause All stops work immediately. On CarPlay, tap Pause All beside the intended target. Only outgoing messages can receive spoken approval in Trust & Guardrails. Review other requests on your phone after you park.
+In Emergency stop, choose who it applies to and enter the target ID if requested. Pause All stops work immediately. On CarPlay, tap Pause All beside the intended target. Only outgoing messages can receive spoken approval in Trust & Guardrails. Review other requests on your phone after you park.
 
 To resume, enter a reason for each active stop. Resume does not restore cancelled jobs or approvals.

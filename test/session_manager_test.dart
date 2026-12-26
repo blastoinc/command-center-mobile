@@ -61,9 +61,10 @@ class _Request extends Fake implements HttpClientRequest {
   @override
   Future<HttpClientResponse> close() async {
     if (path.startsWith('/api/trust/')) {
-      final csv = url.queryParameters['format'] == 'csv' && transport.status == 200;
-      return _Response(transport.status, csv ? 'id,at' : jsonEncode({
-        'ok': transport.status == 200, 'api_version': 'v1', ...transport.response,
+      final status = transport.statusByPath[path] ?? transport.status;
+      final csv = url.queryParameters['format'] == 'csv' && status == 200;
+      return _Response(status, csv ? 'id,at' : jsonEncode({
+        'ok': status == 200, 'api_version': 'v1', ...transport.response,
       }), csv);
     }
     return _Response(transport.status, path == '/api/sync/stream'
@@ -77,6 +78,7 @@ class _Transport extends Fake implements HttpClient {
   int status = 200;
   Wire response = {};
   Wire capabilities = {};
+  final statusByPath = <String, int>{};
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
@@ -107,6 +109,7 @@ void main() {
     sessions = SessionManager();
     client = ControlPlaneClient(Uri.https('example.invalid'), sessions);
     transport = _Transport();
+    transport.statusByPath.clear();
     messenger.setMockMethodCallHandler(platform, (call) async => switch (call.method) {
       'isCarplayConnected' => connected,
       'session' => mobile,
@@ -396,6 +399,27 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('open-core')));
     await tester.pumpAndSettle();
     expect(opened, Uri.parse('https://core.example'));
+    await tester.pumpWidget(const SizedBox());
+  }));
+
+  testWidgets('failed emergency stop read still loads pending approvals', (tester) => withTransport(() async {
+    final api = await discover();
+    transport.statusByPath['/api/trust/kill-switch'] = 500;
+    transport.response = {'approvals': [message], 'stops': [stop], 'code': 'invalid_response'};
+    await tester.pumpWidget(MaterialApp(
+      theme: blastoTheme(Brightness.light),
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: TrustScreen(api),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('message.send'), findsOneWidget);
+    expect(find.textContaining('Unable to complete this request'), findsOneWidget);
+    expect(transport.requests.map((r) => r.path), containsAll([
+      '/api/trust/kill-switch',
+      '/api/trust/approvals',
+    ]));
     await tester.pumpWidget(const SizedBox());
   }));
 }

@@ -168,19 +168,19 @@
       "field": {}
     }
   },
-  "standardAll": "Todas estas: {items}",
+  "standardAll": "Todas estas: ({items})",
   "@standardAll": {
     "placeholders": {
       "items": {}
     }
   },
-  "standardAny": "Alguna de estas: {items}",
+  "standardAny": "Alguna de estas: ({items})",
   "@standardAny": {
     "placeholders": {
       "items": {}
     }
   },
-  "standardNot": "No: {item}",
+  "standardNot": "No: ({item})",
   "@standardNot": {
     "placeholders": {
       "item": {}
@@ -229,7 +229,7 @@
   "userScope": "Mi usuario",
   "orgScope": "Organización",
   "botScope": "Bot",
-  "targetId": "Nombre",
+  "targetId": "ID de destino",
   "reviewMessage": "Revisar mensaje saliente",
   "noMessages": "No hay mensajes que pueda aprobar por voz.",
   "approvalsTitle": "Aprobaciones pendientes",
