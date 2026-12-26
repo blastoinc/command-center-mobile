@@ -37,7 +37,7 @@ Future<void> main() async {
     final restored = await accounts.restoreActive(client);
     if (restored != null) {
       try {
-        await sessions.adopt(restored);
+        await client.signIn(restored);
       } on Exception {
         // A saved account that the Worker refuses falls back to sign-in.
       }

@@ -430,6 +430,26 @@ class CoreSession {
     return sub;
   }
 
+  /// Takes tokens another Blasto app already rotated into the shared store.
+  void adoptShared({
+    required String accessToken,
+    required String refreshToken,
+    required String idToken,
+    DateTime? expires,
+  }) {
+    if (accessToken.isEmpty) return;
+    final newer = expires != null && expires.isAfter(this.expires);
+    final rotated = refreshToken.isNotEmpty && refreshToken != (this.refreshToken ?? '');
+    if (!newer && !rotated) return;
+    this.accessToken = accessToken;
+    if (refreshToken.isNotEmpty) this.refreshToken = refreshToken;
+    if (idToken.isNotEmpty) this.idToken = idToken;
+    if (expires != null) {
+      this.expires = expires;
+      _renewAt = expires.subtract(const Duration(minutes: 1));
+    }
+  }
+
   /// The access token, renewed shortly before it expires.
   Future<String> token() async {
     if (DateTime.now().isAfter(_renewAt)) {

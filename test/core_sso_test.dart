@@ -766,6 +766,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('adding another account starts Core sign-in instead of reusing the current session', (tester) async {
+    stack.entitlementStatus = 200;
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Blasto Core'));
+    await tester.pumpAndSettle();
+    final state = stack.opened.single.queryParameters['state']!;
+    await open(tester, Uri.parse('$coreRedirectUri?code=a&state=$state'));
+    expect(find.text('All clear'), findsOneWidget);
+    stack.opened.clear();
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add another account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Blasto Core'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue in your browser to sign in.'), findsOneWidget);
+    expect(stack.opened, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a refused shared account does not replace a provisioned session', (tester) async {
+    final core = await stack.signIn();
+    stack.sharedAccounts['value'] = BlastoAccounts(
+      activeAccountId: core.subject,
+      accounts: [BlastoAccount.fromSession(core, 'https://worker.example')],
+    ).encode();
+    stack.vault['session'] = 'phone';
+    stack.homeStatus = 401;
+    stack.opened.clear();
+    final callbacks = CoreCallbacks();
+    addTearDown(callbacks.dispose);
+    await tester.pumpWidget(app(_QuietClient(), callbacks, 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(stack.vault['session'], 'phone');
+    expect(stack.vault.containsKey('coreSession'), isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('older servers and provisioned sessions show no Core controls', (tester) async {
     stack.statusPath = '/none';
     final callbacks = CoreCallbacks();

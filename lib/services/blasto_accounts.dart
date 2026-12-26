@@ -212,20 +212,29 @@ class BlastoAccountStore {
 
   Future<void> remember(CoreSession core, String blastoUrl) async {
     if (core.subject.isEmpty) return;
+    await _loadLatest();
     final existing = data.accounts.where((account) => account.id == core.subject).firstOrNull;
     await save(data.upsert(BlastoAccount.fromSession(core, blastoUrl, addedAt: existing?.addedAt)));
   }
 
   Future<void> rememberAccount(BlastoAccount account) async {
     if (account.id.isEmpty || account.accessToken.isEmpty) return;
+    await _loadLatest();
     await save(data.upsert(account));
   }
 
   Future<void> updateTokens(CoreSession core) async {
+    await _loadLatest();
     final current = data.accounts.where((account) => account.id == core.subject).firstOrNull;
     if (current == null) return;
     await save(data.upsert(BlastoAccount.fromSession(core, current.blastoUrl, addedAt: current.addedAt),
         activate: data.activeAccountId == current.id));
+  }
+
+  Future<void> _loadLatest() async {
+    final raw = await _read('syncSharedAccounts') ?? await _read('sharedAccounts');
+    if (raw == null || raw.trim().isEmpty) return;
+    data = BlastoAccounts.decode(raw);
   }
 
   Future<CoreSession?> restoreActive(ControlPlaneOrigin origin) async {

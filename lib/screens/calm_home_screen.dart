@@ -213,9 +213,11 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     attempt = null;
     if (!await applyBlastoUrl()) return mounted ? (coreStatus ?? t.coreFailed) : null;
     try {
-      await client.call('/home');
-      if (mounted) resetWorkspace();
-      return null;
+      if (!addingAccount) {
+        await client.call('/home');
+        if (mounted) resetWorkspace();
+        return null;
+      }
     } on SessionUnavailable {
       // No saved session. Continue with Blasto Core when the Worker offers it.
     } on Exception {
@@ -423,7 +425,12 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
       if (mounted) message(t.coreFailed);
       return;
     }
-    await sessions.adopt(restored);
+    try {
+      await client.signIn(restored);
+    } on Exception {
+      if (mounted) message(t.coreFailed);
+      return;
+    }
     addingAccount = false;
     resetWorkspace();
   }
@@ -444,6 +451,11 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     await accounts.save(remaining);
     if (remaining.active != null) {
       await switchAccount(remaining.active!.id);
+      if (sessions.core != null && sessions.core!.subject == current) {
+        await sessions.dropLocal();
+        resetWorkspace();
+        if (mounted) message(t.coreFailed);
+      }
       return;
     }
     final done = sessions.signOut();
@@ -466,7 +478,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     final restored = await accounts.restoreActive(client);
     if (restored == null) return;
     try {
-      await sessions.adopt(restored);
+      await client.signIn(restored);
     } on Exception {
       // The Worker refused the saved account. The login card stays available.
     }

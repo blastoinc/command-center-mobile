@@ -108,11 +108,26 @@ class SessionManager extends ChangeNotifier {
 
   Future<String> _coreToken(CoreSession core) async {
     try {
+      await _adoptSharedTokens(core);
       return await core.token();
     } on CoreSsoException catch (e) {
       if (e.reason == CoreFailure.ended) await _end(core);
       throw SessionUnavailable();
     }
+  }
+
+  Future<void> _adoptSharedTokens(CoreSession core) async {
+    final store = accounts;
+    if (store == null) return;
+    await store.sync();
+    final account = store.data.accounts.where((item) => item.id == core.subject).firstOrNull;
+    if (account == null) return;
+    core.adoptShared(
+      accessToken: account.accessToken,
+      refreshToken: account.refreshToken,
+      idToken: account.idToken,
+      expires: DateTime.tryParse(account.expiresAt),
+    );
   }
 
   /// A mobile session for checking a new sign-in with the Worker.
@@ -143,6 +158,13 @@ class SessionManager extends ChangeNotifier {
     } on Exception {
       // Core is unavailable. The next refused request checks again.
     }
+  }
+
+  /// Drops the local Core session without ending Core in the other apps.
+  Future<void> dropLocal() async {
+    final core = _core;
+    if (core == null) return;
+    await _forget(core);
   }
 
   /// Signs out of every Blasto app. False if Core did not confirm.

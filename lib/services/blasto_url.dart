@@ -95,19 +95,21 @@ Future<_Probe> _probe(Uri url) async {
   if (url.scheme != 'https') throw const InvalidBlastoUrl();
   final http = HttpClient();
   try {
-    final request = await http.openUrl('GET', url);
-    request.followRedirects = false;
-    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    final response = await request.close().timeout(const Duration(seconds: 12));
-    final body = await const Utf8Decoder(allowMalformed: true).bind(response).join();
-    Json json = {};
-    try {
-      final Object? value = jsonDecode(body);
-      if (value is Json) json = value;
-    } on FormatException {
-      json = {};
-    }
-    return _Probe(response.statusCode, json);
+    return await (() async {
+      final request = await http.openUrl('GET', url);
+      request.followRedirects = false;
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final response = await request.close();
+      final body = await const Utf8Decoder(allowMalformed: true).bind(response).join();
+      Json json = {};
+      try {
+        final Object? value = jsonDecode(body);
+        if (value is Json) json = value;
+      } on FormatException {
+        json = {};
+      }
+      return _Probe(response.statusCode, json);
+    })().timeout(const Duration(seconds: 12));
   } finally {
     http.close(force: true);
   }
