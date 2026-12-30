@@ -100,6 +100,10 @@ void main() {
       commandCenterCandidates(Uri.parse('https://core.customer.example')).map((uri) => uri.host),
       ['core.customer.example', 'command.customer.example', 'blasto-command.customer.example'],
     );
+    expect(
+      commandCenterCandidates(Uri.parse('https://admin.customer.example')).map((uri) => uri.host),
+      ['admin.customer.example', 'command.customer.example', 'blasto-command.customer.example'],
+    );
     expect(commandCenterCandidates(Uri.parse('https://command.localhost')).first.host, 'command.localhost');
     expect(coreCandidate(Uri.parse('https://command.customer.example'))!.host, 'core.customer.example');
   });

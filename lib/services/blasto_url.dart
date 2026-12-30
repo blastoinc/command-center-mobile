@@ -45,9 +45,10 @@ String? _installDomain(String host) {
   if (labels.length >= 3 && labels.first == 'blasto') {
     return labels.sublist(1).join('.');
   }
+  // Saved addresses may still name the former Blasto Admin.
   const apps = {
-    'command', 'core', 'bots', 'vibe', 'pulse',
-    'blasto-command', 'blasto-core', 'blasto-bots', 'blasto-vibe', 'blasto-pulse',
+    'command', 'core', 'bots', 'vibe', 'pulse', 'admin',
+    'blasto-command', 'blasto-core', 'blasto-bots', 'blasto-vibe', 'blasto-pulse', 'blasto-admin',
   };
   if (labels.length >= 2 && apps.contains(labels.first)) {
     return labels.sublist(1).join('.');
