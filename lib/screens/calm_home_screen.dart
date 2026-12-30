@@ -521,12 +521,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     });
   }
 
-  void switcherChanged() {
-    if (client.switcher.suspended && home != null) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    }
-    setState(() {});
-  }
+  void switcherChanged() => setState(() {});
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -570,7 +565,7 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
         result = await client.call('/home');
       } on SessionUnavailable {
         if (!mounted || id != sequence) return;
-        client.switcher.clear(suspended: client.switcher.suspended);
+        client.switcher.clear();
         signedOut = true;
       } on Exception {
         result = null;
@@ -820,14 +815,6 @@ class _CalmHomeScreenState extends State<CalmHomeScreen> with WidgetsBindingObse
     AppBar bar(List<Widget> actions) => sessions.carPlayConnected
         ? AppBar(title: const Text('Command Center Mobile'), actions: actions)
         : switcherBar(context, client.switcher, actions, enabled: h != null);
-    if (client.switcher.suspended) {
-      return Scaffold(appBar: bar(account), body: Center(child: Padding(
-        padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(t.licenseSuspended),
-          TextButton(onPressed: refresh, child: Text(t.retry)),
-        ]),
-      )));
-    }
     if (h == null) {
       return Scaffold(
         appBar: bar([help, ...account]),

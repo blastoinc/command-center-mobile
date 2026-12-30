@@ -51,6 +51,7 @@ void main() {
     expect(SwitcherPayload.parse(payload), isNull);
     expect(SwitcherPayload.parse(response([
       {...vibe, 'web_url': null}, {...core, 'icon_key': 'bots'}, {...current, 'locked': true},
+      appRow('admin', 'Blasto Admin', native: false),
     ]))!.apps, isEmpty);
   });
 
@@ -69,7 +70,7 @@ void main() {
     expect(switcherOrigin('https://[::1]:444/'), isNotNull);
   });
 
-  test('legacy fallback, resume throttle, revision and transient cache with suspension', () async {
+  test('legacy fallback, resume throttle, revision and transient cache with a refused read', () async {
     final paths = <String>[];
     var status = 200;
     var revision = 1;
@@ -100,9 +101,11 @@ void main() {
     }
     status = 402;
     await controller.refresh();
-    expect(controller.suspended, isTrue);
     expect(controller.apps, isEmpty);
     expect(paths.last, '/entitlements');
+    status = 200;
+    await controller.refresh();
+    expect(controller.apps, hasLength(2));
   });
 
   test('account changes and logout invalidate pending results', () async {
@@ -210,7 +213,7 @@ void main() {
       expect(reads, 1);
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pumpAndSettle();
-      controller.clear(suspended: true);
+      controller.clear();
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);

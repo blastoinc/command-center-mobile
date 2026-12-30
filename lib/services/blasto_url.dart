@@ -46,8 +46,8 @@ String? _installDomain(String host) {
     return labels.sublist(1).join('.');
   }
   const apps = {
-    'command', 'core', 'bots', 'vibe', 'pulse', 'admin',
-    'blasto-command', 'blasto-core', 'blasto-bots', 'blasto-vibe', 'blasto-pulse', 'blasto-admin',
+    'command', 'core', 'bots', 'vibe', 'pulse',
+    'blasto-command', 'blasto-core', 'blasto-bots', 'blasto-vibe', 'blasto-pulse',
   };
   if (labels.length >= 2 && apps.contains(labels.first)) {
     return labels.sublist(1).join('.');
