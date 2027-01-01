@@ -647,7 +647,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('mobile entitlements are authenticated and suspension revokes an open sheet', (tester) async {
+  testWidgets('mobile entitlements are authenticated and a 402 from an older server only closes the sheet', (tester) async {
     stack.vault['session'] = 'phone';
     stack.entitlementStatus = 200;
     final client = _QuietClient();
@@ -667,7 +667,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Blasto Vibe'), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
-    expect(find.textContaining('License suspended'), findsOneWidget);
+    expect(find.text('All clear'), findsOneWidget);
     expect(stack.to('$worker/api/app-switcher'), isEmpty);
     await tester.pumpWidget(const SizedBox());
   });

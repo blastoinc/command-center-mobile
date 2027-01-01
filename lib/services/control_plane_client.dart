@@ -70,10 +70,9 @@ class ControlPlaneClient implements ControlPlaneOrigin {
     }
     final response = await request.close();
     if (!_closed && session.generation == sessions.generation &&
-        session.surface == 'mobile' && identical(session.core, sessions.core) &&
-        (response.statusCode == 402 ||
-            (!core && (response.statusCode == 401 || (path == '/home' && response.statusCode == 403))))) {
-      switcher.clear(suspended: switcher.suspended || response.statusCode == 402);
+        session.surface == 'mobile' && identical(session.core, sessions.core) && !core &&
+        (response.statusCode == 401 || (path == '/home' && response.statusCode == 403))) {
+      switcher.clear();
     }
     if (!core && response.statusCode != 200) {
       await response.drain<void>();

@@ -13,7 +13,6 @@ const _brands = {
   'vibe': ('Blasto Vibe', 'blasto-vibe://'),
   'pulse': ('Blasto Pulse', 'blasto-pulse://'),
   'bots': ('Blasto Bots', 'blasto-bots://'),
-  'admin': ('Blasto Admin', null),
 };
 
 Uri? switcherOrigin(Object? value,
@@ -133,22 +132,19 @@ class SwitcherController extends ChangeNotifier {
   DateTime? _lastRead;
   int _sequence = 0;
   SwitcherPayload? _payload;
-  bool _suspended = false;
-  bool get suspended => _suspended;
   List<SwitcherApp> get apps => _payload?.apps ?? const [];
 
-  void clear({bool suspended = false}) {
+  void clear() {
     _sequence++;
     _scope = null;
     _lastRead = null;
     _payload = null;
-    _suspended = suspended;
     notifyListeners();
   }
 
   void bind(String scope, {int? revision}) {
     if (_scope != scope) {
-      clear(suspended: suspended);
+      clear();
       _scope = scope;
       unawaited(refresh());
     } else if (revision != null && revision > (_payload?.revision ?? -1)) {
@@ -191,15 +187,8 @@ class SwitcherController extends ChangeNotifier {
         return;
       }
       _payload = next;
-      if (next != null) {
-        _suspended = false;
-      }
     } on WorkerFailure catch (e) {
       if (request != _sequence || e.status >= 500) {
-        return;
-      }
-      if (e.status == 402) {
-        clear(suspended: true);
         return;
       }
       _payload = null;

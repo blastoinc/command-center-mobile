@@ -20,7 +20,7 @@
     "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
     "api_version": "1", "current_app": "command-center", "carplay_visible": false,
     "source": "Authenticated mobile GET /api/entitlements with optional switcher, fallback GET /api/app-switcher",
-    "cache": "Memory per Worker, session and home principal. Clear on logout, surface change or HTTP 402.",
+    "cache": "Memory per Worker, session and home principal. Clear on logout or surface change.",
     "refresh": "Authenticated boot, sync data, revision increase and throttled foreground resume",
     "ui": "Static mark for zero or one app, otherwise a localized modal sheet in server order with bundled repo-icons",
     "handoff": "Probe registered schemes for open without parameters, then use a validated in-app browser origin. HTTP loopback requires BLASTO_LOCAL_MODE."
